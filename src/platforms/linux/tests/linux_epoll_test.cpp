@@ -80,12 +80,14 @@ TEST(LinuxEpoll, PipeReadabilityHangupAndSelfUnwatch)
     ASSERT_TRUE(w.ok());
     pctx.watch = w.value();
 
-    std::thread writer([&]() {
-        const char msg[] = "hello";
-        ASSERT_EQ(write(fds[1], msg, 5), 5);
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
-        close(fds[1]);
-    });
+    std::thread writer(
+        [&]()
+        {
+            const char msg[] = "hello";
+            ASSERT_EQ(write(fds[1], msg, 5), 5);
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            close(fds[1]);
+        });
 
     EXPECT_EQ(exec.run(), aeolus::status::ok);
     writer.join();

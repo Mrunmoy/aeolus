@@ -52,8 +52,7 @@ kqueue_reactor::~kqueue_reactor() noexcept
     }
 }
 
-status kqueue_reactor::init(executor& exec,
-                            fd_watch_slot* slots,
+status kqueue_reactor::init(executor& exec, fd_watch_slot* slots,
                             std::uint32_t max_watches) noexcept
 {
     std::lock_guard<std::mutex> lock(m_mutex);
@@ -130,9 +129,7 @@ wait_ops kqueue_reactor::ops() noexcept
     return wait_ops{&wait_until_bridge, &wake_bridge, nullptr, this};
 }
 
-result<fd_watch_id> kqueue_reactor::watch_fd(int fd,
-                                             event_mask interest,
-                                             source_callback callback,
+result<fd_watch_id> kqueue_reactor::watch_fd(int fd, event_mask interest, source_callback callback,
                                              void* context) noexcept
 {
     if ((fd < 0) || (callback == nullptr) || (interest == events::k_none))
@@ -231,8 +228,7 @@ status kqueue_reactor::unwatch_fd(fd_watch_id id) noexcept
     return status::ok;
 }
 
-status kqueue_reactor::wait_until_bridge(void* ctx,
-                                         timestamp_ns deadline_ns,
+status kqueue_reactor::wait_until_bridge(void* ctx, timestamp_ns deadline_ns,
                                          bool has_deadline) noexcept
 {
     auto* self = static_cast<kqueue_reactor*>(ctx);

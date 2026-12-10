@@ -141,8 +141,8 @@ int main()
     g_dma_src = s1.value();
     g_aux_src = s2.value();
 
-    auto t1 = exec.register_relative_timer(
-        3'000'000ULL, 3'000'000ULL, aeolus::timer_policy::periodic_skip, &on_timer, nullptr);
+    auto t1 = exec.register_relative_timer(3'000'000ULL, 3'000'000ULL,
+                                           aeolus::timer_policy::periodic_skip, &on_timer, nullptr);
     if (!t1.ok())
     {
         semihost_puts("AEOLUS_QEMU_CORTEX_M: FAIL register_timer\n");

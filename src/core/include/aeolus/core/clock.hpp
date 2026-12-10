@@ -28,8 +28,8 @@ struct wait_ops
 {
     /// Block until woken or until `deadline_ns` is reached (if `has_deadline` is true).
     /// Returns status::ok when woken or deadline reached, or status::platform_error on failure.
-    status (*wait_until)(void* context, timestamp_ns deadline_ns, bool has_deadline) noexcept =
-        nullptr;
+    status (*wait_until)(void* context, timestamp_ns deadline_ns,
+                         bool has_deadline) noexcept = nullptr;
     /// Wake a sleeping executor from task/thread context.
     void (*wake)(void* context) noexcept = nullptr;
     /// Wake a sleeping executor from ISR context (optional; nullptr if unsupported).

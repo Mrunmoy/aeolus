@@ -42,16 +42,14 @@ public:
         return *this;
     }
 
-    template <typename Callable,
-              typename Decayed = std::decay_t<Callable>,
+    template <typename Callable, typename Decayed = std::decay_t<Callable>,
               typename = std::enable_if_t<!std::is_same_v<Decayed, inline_callable>>>
     explicit inline_callable(Callable&& fn) noexcept
     {
         emplace(std::forward<Callable>(fn));
     }
 
-    template <typename Callable,
-              typename Decayed = std::decay_t<Callable>,
+    template <typename Callable, typename Decayed = std::decay_t<Callable>,
               typename = std::enable_if_t<!std::is_same_v<Decayed, inline_callable>>>
     void emplace(Callable&& fn) noexcept
     {

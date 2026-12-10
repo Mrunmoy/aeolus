@@ -54,25 +54,14 @@ inline void null_exit(void* /*context*/, std::uintptr_t /*saved_state*/) noexcep
 /// single-threaded simulations without ISR contention.
 [[nodiscard]] inline constexpr sync_ops null_sync_ops() noexcept
 {
-    return sync_ops{
-        &detail::null_enter,
-        &detail::null_exit,
-        nullptr,
-        nullptr,
-        nullptr
-    };
+    return sync_ops{&detail::null_enter, &detail::null_exit, nullptr, nullptr, nullptr};
 }
 
 /// Single-context sync_ops that also permits simulated ISR entry in deterministic host tests.
 [[nodiscard]] inline constexpr sync_ops simulated_isr_sync_ops() noexcept
 {
-    return sync_ops{
-        &detail::null_enter,
-        &detail::null_exit,
-        &detail::null_enter,
-        &detail::null_exit,
-        nullptr
-    };
+    return sync_ops{&detail::null_enter, &detail::null_exit, &detail::null_enter,
+                    &detail::null_exit, nullptr};
 }
 
 } // namespace aeolus

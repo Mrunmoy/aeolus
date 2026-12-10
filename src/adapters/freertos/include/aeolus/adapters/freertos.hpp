@@ -43,13 +43,8 @@ public:
 
     [[nodiscard]] sync_ops sync() noexcept
     {
-        return sync_ops{
-            &enter_critical,
-            &exit_critical,
-            &enter_critical_from_isr,
-            &exit_critical_from_isr,
-            this
-        };
+        return sync_ops{&enter_critical, &exit_critical, &enter_critical_from_isr,
+                        &exit_critical_from_isr, this};
     }
 
     [[nodiscard]] clock_ops clock() noexcept

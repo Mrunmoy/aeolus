@@ -131,8 +131,7 @@ struct executor_config
 {
     return storage_layout{
         detail::compute_storage_bytes(cfg.max_sources, cfg.max_work_items, cfg.max_timers),
-        detail::max_alignment()
-    };
+        detail::max_alignment()};
 }
 
 /// Compile-time statically sized, properly aligned caller-owned storage for `aeolus::executor`.

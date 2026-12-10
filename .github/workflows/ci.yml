@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Mrunmoy <mrunmoy@gmail.com>
+
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  format-and-tooling:
+    name: Format & Tooling
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install clang-format
+        run: sudo apt-get update && sudo apt-get install -y clang-format
+      - name: Run format and tooling checks
+        run: ./tools/build.sh format
+
+  linux-matrix:
+    name: Linux (${{ matrix.action }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        action: [debug, release, sanitizers, tsan, clang, examples, consume]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: sudo apt-get update && sudo apt-get install -y ninja-build cmake clang gcc g++
+      - name: Run canonical build action
+        run: ./tools/build.sh ${{ matrix.action }}
+
+  arm-baremetal-and-qemu:
+    name: ARM Bare-Metal & QEMU
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ARM toolchain and QEMU
+        run: sudo apt-get update && sudo apt-get install -y ninja-build cmake gcc-arm-none-eabi libnewlib-arm-none-eabi qemu-system-arm
+      - name: Cross-build and audit Cortex-M0+/M4/M7/A9
+        run: ./tools/build.sh arm
+      - name: Execute Cortex-M bare-metal firmware under QEMU
+        run: ./tools/build.sh emulate
+
+  rtos-sim:
+    name: RTOS Simulation (FreeRTOS & ThreadX)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build cmake gcc g++
+      - name: Fetch pinned RTOS kernels and run integration tests
+        run: |
+          eval "$(./tools/ci/fetch_rtos_sources.sh rtos-src)"
+          cmake -S . -B build/rtos-sim -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DAEOLUS_BUILD_TESTS=ON \
+            -DAEOLUS_BUILD_EXAMPLES=OFF \
+            -DAEOLUS_BUILD_FREERTOS=ON \
+            -DAEOLUS_BUILD_THREADX=ON \
+            -DAEOLUS_FREERTOS_KERNEL_DIR="${AEOLUS_FREERTOS_KERNEL_DIR}" \
+            -DAEOLUS_THREADX_DIR="${AEOLUS_THREADX_DIR}"
+          cmake --build build/rtos-sim --target aeolus_freertos_integration_test aeolus_threadx_integration_test
+          ctest --test-dir build/rtos-sim -R "freertos|threadx" --output-on-failure -V
+
+  macos-kqueue:
+    name: macOS (kqueue)
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ninja
+        run: brew install ninja
+      - name: Configure, build, and test
+        run: |
+          cmake --preset host-release
+          cmake --build --preset host-release
+          ctest --preset host-release --output-on-failure
+
+  windows-iocp:
+    name: Windows (IOCP)
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure, build, and test
+        shell: pwsh
+        run: |
+          cmake -S . -B build/win-release -DCMAKE_BUILD_TYPE=Release -DAEOLUS_BUILD_TESTS=ON -DAEOLUS_BUILD_EXAMPLES=ON
+          cmake --build build/win-release --config Release
+          ctest --test-dir build/win-release -C Release --output-on-failure

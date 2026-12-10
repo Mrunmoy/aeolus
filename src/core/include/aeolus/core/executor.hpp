@@ -38,8 +38,7 @@ public:
     executor& operator=(executor&&) = delete;
 
     /// Initialize executor with caller-provided raw buffer meeting `storage_requirements(cfg)`.
-    [[nodiscard]] status init(const executor_config& cfg,
-                              std::byte* storage,
+    [[nodiscard]] status init(const executor_config& cfg, std::byte* storage,
                               std::size_t storage_bytes) noexcept;
 
     /// Initialize executor with compile-time sized `static_storage`.
@@ -101,17 +100,13 @@ public:
     // Logical timers & monotonic deadlines
     // -------------------------------------------------------------------------
 
-    [[nodiscard]] result<timer_id> register_timer(timestamp_ns deadline_ns,
-                                                  duration_ns period_ns,
-                                                  timer_policy policy,
-                                                  timer_callback callback,
+    [[nodiscard]] result<timer_id> register_timer(timestamp_ns deadline_ns, duration_ns period_ns,
+                                                  timer_policy policy, timer_callback callback,
                                                   void* context = nullptr) noexcept;
 
-    [[nodiscard]] result<timer_id> register_relative_timer(duration_ns delay_ns,
-                                                           duration_ns period_ns,
-                                                           timer_policy policy,
-                                                           timer_callback callback,
-                                                           void* context = nullptr) noexcept;
+    [[nodiscard]] result<timer_id>
+    register_relative_timer(duration_ns delay_ns, duration_ns period_ns, timer_policy policy,
+                            timer_callback callback, void* context = nullptr) noexcept;
 
     [[nodiscard]] status cancel_timer(timer_id id) noexcept;
 

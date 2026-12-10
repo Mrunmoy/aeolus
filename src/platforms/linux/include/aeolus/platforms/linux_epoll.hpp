@@ -69,8 +69,7 @@ public:
     epoll_reactor(const epoll_reactor&) = delete;
     epoll_reactor& operator=(const epoll_reactor&) = delete;
 
-    [[nodiscard]] status init(executor& exec,
-                              fd_watch_slot* slots,
+    [[nodiscard]] status init(executor& exec, fd_watch_slot* slots,
                               std::uint32_t max_watches) noexcept;
 
     template <std::uint32_t MaxWatches>
@@ -88,8 +87,7 @@ public:
     [[nodiscard]] wait_ops ops() noexcept;
 
     /// Register a file descriptor for readiness notifications.
-    [[nodiscard]] result<fd_watch_id> watch_fd(int fd,
-                                               event_mask interest,
+    [[nodiscard]] result<fd_watch_id> watch_fd(int fd, event_mask interest,
                                                source_callback callback,
                                                void* context = nullptr) noexcept;
 
@@ -104,7 +102,8 @@ public:
     [[nodiscard]] status poll_ready_fds() noexcept;
 
 private:
-    static status wait_until_bridge(void* ctx, timestamp_ns deadline_ns, bool has_deadline) noexcept;
+    static status wait_until_bridge(void* ctx, timestamp_ns deadline_ns,
+                                    bool has_deadline) noexcept;
     static void wake_bridge(void* ctx) noexcept;
 
     status wait_internal(int timeout_ms) noexcept;

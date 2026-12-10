@@ -64,8 +64,7 @@ iocp_reactor::~iocp_reactor() noexcept
     }
 }
 
-status iocp_reactor::init(executor& exec,
-                          completion_watch_slot* slots,
+status iocp_reactor::init(executor& exec, completion_watch_slot* slots,
                           std::uint32_t max_watches) noexcept
 {
     std::lock_guard<std::mutex> lock(m_mutex);
@@ -195,9 +194,9 @@ status iocp_reactor::post_completion(completion_watch_id id, event_mask events) 
     {
         return status::stale_handle;
     }
-    const BOOL ok = PostQueuedCompletionStatus(static_cast<HANDLE>(m_iocp),
-                                               static_cast<DWORD>(events),
-                                               pack_key(id.index, id.generation), nullptr);
+    const BOOL ok =
+        PostQueuedCompletionStatus(static_cast<HANDLE>(m_iocp), static_cast<DWORD>(events),
+                                   pack_key(id.index, id.generation), nullptr);
     return (ok != 0) ? status::ok : status::platform_error;
 }
 
@@ -225,8 +224,7 @@ status iocp_reactor::unwatch(completion_watch_id id) noexcept
     return status::ok;
 }
 
-status iocp_reactor::wait_until_bridge(void* ctx,
-                                       timestamp_ns deadline_ns,
+status iocp_reactor::wait_until_bridge(void* ctx, timestamp_ns deadline_ns,
                                        bool has_deadline) noexcept
 {
     auto* self = static_cast<iocp_reactor*>(ctx);
@@ -272,10 +270,9 @@ status iocp_reactor::wait_until_bridge(void* ctx,
         const auto packed = static_cast<std::uint64_t>(entries[i].lpCompletionKey);
         const auto idx = static_cast<std::uint32_t>(packed & 0xFFFFFFFFULL);
         const auto gen = static_cast<std::uint32_t>(packed >> 32U);
-        const event_mask mask =
-            (entries[i].dwNumberOfBytesTransferred != 0U)
-                ? static_cast<event_mask>(entries[i].dwNumberOfBytesTransferred)
-                : events::k_ready;
+        const event_mask mask = (entries[i].dwNumberOfBytesTransferred != 0U)
+                                    ? static_cast<event_mask>(entries[i].dwNumberOfBytesTransferred)
+                                    : events::k_ready;
 
         source_id target{};
         {

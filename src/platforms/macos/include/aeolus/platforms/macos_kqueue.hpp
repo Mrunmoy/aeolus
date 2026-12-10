@@ -62,8 +62,7 @@ public:
     kqueue_reactor(const kqueue_reactor&) = delete;
     kqueue_reactor& operator=(const kqueue_reactor&) = delete;
 
-    [[nodiscard]] status init(executor& exec,
-                              fd_watch_slot* slots,
+    [[nodiscard]] status init(executor& exec, fd_watch_slot* slots,
                               std::uint32_t max_watches) noexcept;
 
     template <std::uint32_t MaxWatches>
@@ -76,14 +75,14 @@ public:
 
     [[nodiscard]] wait_ops ops() noexcept;
 
-    [[nodiscard]] result<fd_watch_id> watch_fd(int fd,
-                                               event_mask interest,
+    [[nodiscard]] result<fd_watch_id> watch_fd(int fd, event_mask interest,
                                                source_callback callback,
                                                void* context = nullptr) noexcept;
     [[nodiscard]] status unwatch_fd(fd_watch_id id) noexcept;
 
 private:
-    static status wait_until_bridge(void* ctx, timestamp_ns deadline_ns, bool has_deadline) noexcept;
+    static status wait_until_bridge(void* ctx, timestamp_ns deadline_ns,
+                                    bool has_deadline) noexcept;
     static void wake_bridge(void* ctx) noexcept;
 
     executor* m_exec = nullptr;

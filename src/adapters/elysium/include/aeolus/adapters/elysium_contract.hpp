@@ -33,8 +33,7 @@ enum class execution_context : std::uint8_t
 
 /// Direct native kernel notification handler signature.
 /// Allows the Elysium kernel to deliver native notifications without requiring an Aeolus instance.
-using native_notification_handler = void (*)(std::uint32_t channel_id,
-                                             event_mask events,
+using native_notification_handler = void (*)(std::uint32_t channel_id, event_mask events,
                                              void* context) noexcept;
 
 /// Platform-independent Elysium integration hooks.
@@ -63,9 +62,7 @@ public:
     /// Rejects unsupported configurations (e.g., ISR context claiming blocking wait, or
     /// privileged kernel context missing ISR-safe critical sections).
     [[nodiscard]] static result<executor_config> make_executor_config(
-        const host_hooks& hooks,
-        std::uint32_t max_sources,
-        std::uint32_t max_work_items,
+        const host_hooks& hooks, std::uint32_t max_sources, std::uint32_t max_work_items,
         std::uint32_t max_timers,
         execution_policy default_policy = execution_policy::bounded(16U, 0U)) noexcept
     {
@@ -99,8 +96,7 @@ public:
     /// Direct native notification bypass: invokes the native handler immediately without
     /// touching any `aeolus::executor` instance, queue, or lock.
     static status deliver_native_bypass(native_notification_handler handler,
-                                        std::uint32_t channel_id,
-                                        event_mask events,
+                                        std::uint32_t channel_id, event_mask events,
                                         void* context) noexcept
     {
         if (handler == nullptr)
@@ -120,8 +116,7 @@ public:
 
     /// Incremental bounded execution step suitable for kernel deferred-work hooks or
     /// cooperative Elysium service loops.
-    static poll_result step_bounded(executor& exec,
-                                    std::uint32_t max_ops,
+    static poll_result step_bounded(executor& exec, std::uint32_t max_ops,
                                     duration_ns max_duration_ns = 0U) noexcept
     {
         return exec.poll(execution_policy::bounded(max_ops, max_duration_ns));

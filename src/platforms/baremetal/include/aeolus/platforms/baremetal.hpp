@@ -27,8 +27,7 @@ inline void cortex_m_exit_critical(void* /*ctx*/, std::uintptr_t saved_state) no
     __asm__ volatile("msr primask, %0" : : "r"(primask) : "memory");
 }
 
-inline status cortex_m_wfi_wait(void* /*ctx*/,
-                                timestamp_ns /*deadline_ns*/,
+inline status cortex_m_wfi_wait(void* /*ctx*/, timestamp_ns /*deadline_ns*/,
                                 bool /*has_deadline*/) noexcept
 {
     __asm__ volatile("dsb\n\twfi" : : : "memory");
@@ -43,24 +42,14 @@ inline void cortex_m_sev_wake(void* /*ctx*/) noexcept
 /// Cortex-M0/M0+/M3/M4/M7 PRIMASK-based critical section (task and ISR safe, zero libatomic).
 [[nodiscard]] inline constexpr sync_ops cortex_m_sync_ops() noexcept
 {
-    return sync_ops{
-        &cortex_m_enter_critical,
-        &cortex_m_exit_critical,
-        &cortex_m_enter_critical,
-        &cortex_m_exit_critical,
-        nullptr
-    };
+    return sync_ops{&cortex_m_enter_critical, &cortex_m_exit_critical, &cortex_m_enter_critical,
+                    &cortex_m_exit_critical, nullptr};
 }
 
 /// Cortex-M WFI/SEV low-power wait/wake contract.
 [[nodiscard]] inline constexpr wait_ops cortex_m_wfi_wait_ops() noexcept
 {
-    return wait_ops{
-        &cortex_m_wfi_wait,
-        &cortex_m_sev_wake,
-        &cortex_m_sev_wake,
-        nullptr
-    };
+    return wait_ops{&cortex_m_wfi_wait, &cortex_m_sev_wake, &cortex_m_sev_wake, nullptr};
 }
 
 #elif defined(__ARM_ARCH_7A__) || defined(__ARM_ARCH_7R__)
@@ -78,8 +67,7 @@ inline void cortex_a_exit_critical(void* /*ctx*/, std::uintptr_t saved_state) no
     __asm__ volatile("msr cpsr_c, %0" : : "r"(cpsr) : "memory");
 }
 
-inline status cortex_a_wfi_wait(void* /*ctx*/,
-                                timestamp_ns /*deadline_ns*/,
+inline status cortex_a_wfi_wait(void* /*ctx*/, timestamp_ns /*deadline_ns*/,
                                 bool /*has_deadline*/) noexcept
 {
     __asm__ volatile("dsb\n\twfi" : : : "memory");
@@ -94,23 +82,13 @@ inline void cortex_a_sev_wake(void* /*ctx*/) noexcept
 /// Cortex-A9 CPSR IRQ-mask critical section (privileged task and ISR safe).
 [[nodiscard]] inline constexpr sync_ops cortex_a_sync_ops() noexcept
 {
-    return sync_ops{
-        &cortex_a_enter_critical,
-        &cortex_a_exit_critical,
-        &cortex_a_enter_critical,
-        &cortex_a_exit_critical,
-        nullptr
-    };
+    return sync_ops{&cortex_a_enter_critical, &cortex_a_exit_critical, &cortex_a_enter_critical,
+                    &cortex_a_exit_critical, nullptr};
 }
 
 [[nodiscard]] inline constexpr wait_ops cortex_a_wfi_wait_ops() noexcept
 {
-    return wait_ops{
-        &cortex_a_wfi_wait,
-        &cortex_a_sev_wake,
-        &cortex_a_sev_wake,
-        nullptr
-    };
+    return wait_ops{&cortex_a_wfi_wait, &cortex_a_sev_wake, &cortex_a_sev_wake, nullptr};
 }
 
 #endif

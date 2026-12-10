@@ -84,8 +84,7 @@ struct mock_waiter
     aeolus::virtual_clock* clock = nullptr;
     aeolus::duration_ns advance_on_wait_ns = 0U;
 
-    static aeolus::status wait_fn(void* ctx,
-                                  aeolus::timestamp_ns deadline_ns,
+    static aeolus::status wait_fn(void* ctx, aeolus::timestamp_ns deadline_ns,
                                   bool has_deadline) noexcept
     {
         auto* self = static_cast<mock_waiter*>(ctx);
@@ -491,8 +490,8 @@ TEST(ExecutorCore, TimersPeriodicSkipCatchUpAndRollover)
     };
 
     // One-shot crosses uint64_t wraparound boundary (+1000 ns).
-    auto t1 = exec.register_relative_timer(1000U, 0U, aeolus::timer_policy::one_shot, cb,
-                                           &oneshot_log);
+    auto t1 =
+        exec.register_relative_timer(1000U, 0U, aeolus::timer_policy::one_shot, cb, &oneshot_log);
     // Periodic skip every 100 ns starting at +100 ns.
     auto t2 = exec.register_relative_timer(100U, 100U, aeolus::timer_policy::periodic_skip, cb,
                                            &skip_log);
@@ -614,8 +613,7 @@ TEST(ExecutorCore, ZeroRuntimeHeapAllocations)
     std::uint32_t hits = 0U;
     auto s_cb = [](aeolus::source_id, aeolus::event_mask, void* ctx) noexcept
     { ++(*static_cast<std::uint32_t*>(ctx)); };
-    auto w_cb = [](aeolus::work_id, void* ctx) noexcept
-    { ++(*static_cast<std::uint32_t*>(ctx)); };
+    auto w_cb = [](aeolus::work_id, void* ctx) noexcept { ++(*static_cast<std::uint32_t*>(ctx)); };
     auto t_cb = [](const aeolus::timer_event&, void* ctx) noexcept
     { ++(*static_cast<std::uint32_t*>(ctx)); };
 
@@ -624,8 +622,8 @@ TEST(ExecutorCore, ZeroRuntimeHeapAllocations)
     ASSERT_EQ(exec.dispatch_direct(sid.value(), aeolus::events::k_ready), aeolus::status::ok);
     ASSERT_EQ(exec.notify(sid.value(), aeolus::events::k_ready), aeolus::status::ok);
     ASSERT_TRUE(exec.post(aeolus::work_item{w_cb, nullptr, &hits}).ok());
-    ASSERT_TRUE(exec.register_relative_timer(10U, 0U, aeolus::timer_policy::one_shot, t_cb, &hits)
-                    .ok());
+    ASSERT_TRUE(
+        exec.register_relative_timer(10U, 0U, aeolus::timer_policy::one_shot, t_cb, &hits).ok());
 
     clk.advance(20U);
     auto pr = exec.poll(aeolus::execution_policy::unbounded());
@@ -683,43 +681,44 @@ TEST(ExecutorCore, ConcurrentProducersAndExactTerminalOutcomes)
     std::atomic<bool> done{false};
     std::atomic<std::uint64_t> accepted_by_producers{0U};
 
-    std::thread consumer([&]() {
-        while (!done.load(std::memory_order_acquire) || exec.stats().current_pending_work > 0U)
+    std::thread consumer(
+        [&]()
         {
-            [[maybe_unused]] const auto pr = exec.poll(aeolus::execution_policy::bounded(32U, 0U));
-            if (pr.operations_executed == 0U)
+            while (!done.load(std::memory_order_acquire) || exec.stats().current_pending_work > 0U)
             {
-                std::this_thread::yield();
+                [[maybe_unused]] const auto pr =
+                    exec.poll(aeolus::execution_policy::bounded(32U, 0U));
+                if (pr.operations_executed == 0U)
+                {
+                    std::this_thread::yield();
+                }
             }
-        }
-    });
+        });
 
     std::vector<std::thread> producers;
     for (int t = 0; t < k_threads; ++t)
     {
-        producers.emplace_back([&, t]() {
-            for (int i = 0; i < k_per_thread; ++i)
+        producers.emplace_back(
+            [&, t]()
             {
-                if ((i % 3) == 0)
+                for (int i = 0; i < k_per_thread; ++i)
                 {
-                    [[maybe_unused]] const auto nst =
-                        exec.notify(sid.value(), aeolus::events::k_ready);
-                }
-                auto res = exec.post(aeolus::work_item{
-                    w_exec,
-                    w_cancel,
-                    &executed
-                });
-                if (res.ok())
-                {
-                    accepted_by_producers.fetch_add(1U, std::memory_order_relaxed);
-                    if (((i + t) % 17) == 0)
+                    if ((i % 3) == 0)
                     {
-                        [[maybe_unused]] const auto cst = exec.cancel_work(res.value());
+                        [[maybe_unused]] const auto nst =
+                            exec.notify(sid.value(), aeolus::events::k_ready);
+                    }
+                    auto res = exec.post(aeolus::work_item{w_exec, w_cancel, &executed});
+                    if (res.ok())
+                    {
+                        accepted_by_producers.fetch_add(1U, std::memory_order_relaxed);
+                        if (((i + t) % 17) == 0)
+                        {
+                            [[maybe_unused]] const auto cst = exec.cancel_work(res.value());
+                        }
                     }
                 }
-            }
-        });
+            });
     }
 
     for (auto& th : producers)
@@ -758,7 +757,6 @@ TEST(ExecutorCore, StatefulRandomizedModelInvariants)
     std::vector<aeolus::timer_id> timers;
 
     std::uint64_t exec_count = 0U;
-    std::uint64_t cancel_count = 0U;
 
     auto s_cb = [](aeolus::source_id, aeolus::event_mask, void*) noexcept {};
     auto w_exec = [](aeolus::work_id, void* ctx) noexcept
@@ -809,8 +807,8 @@ TEST(ExecutorCore, StatefulRandomizedModelInvariants)
             }
             break;
         case 6:
-            if (auto r = exec.register_relative_timer(
-                    (rng() % 50U) + 1U, 0U, aeolus::timer_policy::one_shot, t_cb);
+            if (auto r = exec.register_relative_timer((rng() % 50U) + 1U, 0U,
+                                                      aeolus::timer_policy::one_shot, t_cb);
                 r.ok())
             {
                 timers.push_back(r.value());
@@ -842,9 +840,7 @@ TEST(ExecutorCore, StatefulRandomizedModelInvariants)
     }
 
     EXPECT_EQ(exec.deinit(), aeolus::status::ok);
-    const auto final_st = exec.stats();
-    (void)cancel_count;
-    (void)final_st;
+    EXPECT_EQ(exec.stats().current_pending_work, 0U);
 }
 
 } // namespace

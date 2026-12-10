@@ -47,8 +47,7 @@ executor::~executor() noexcept
     }
 }
 
-status executor::init(const executor_config& cfg,
-                      std::byte* storage,
+status executor::init(const executor_config& cfg, std::byte* storage,
                       std::size_t storage_bytes) noexcept
 {
     if (m_initialized)
@@ -503,10 +502,8 @@ status executor::cancel_work(work_id id) noexcept
     return status::ok;
 }
 
-result<timer_id> executor::register_timer(timestamp_ns deadline_ns,
-                                          duration_ns period_ns,
-                                          timer_policy policy,
-                                          timer_callback callback,
+result<timer_id> executor::register_timer(timestamp_ns deadline_ns, duration_ns period_ns,
+                                          timer_policy policy, timer_callback callback,
                                           void* context) noexcept
 {
     if (!m_initialized)
@@ -571,10 +568,8 @@ result<timer_id> executor::register_timer(timestamp_ns deadline_ns,
     return out_id;
 }
 
-result<timer_id> executor::register_relative_timer(duration_ns delay_ns,
-                                                   duration_ns period_ns,
-                                                   timer_policy policy,
-                                                   timer_callback callback,
+result<timer_id> executor::register_relative_timer(duration_ns delay_ns, duration_ns period_ns,
+                                                   timer_policy policy, timer_callback callback,
                                                    void* context) noexcept
 {
     if (!m_initialized)
@@ -927,8 +922,7 @@ poll_result executor::poll(execution_policy policy) noexcept
             break;
         }
 
-        const timestamp_ns now_ns =
-            has_clock ? m_config.clock.now_ns(m_config.clock.context) : 0U;
+        const timestamp_ns now_ns = has_clock ? m_config.clock.now_ns(m_config.clock.context) : 0U;
 
         bool executed = false;
         for (std::uint32_t attempt = 0U; attempt < 3U; ++attempt)
@@ -964,8 +958,7 @@ poll_result executor::poll(execution_policy policy) noexcept
     }
 
     {
-        const timestamp_ns end_ns =
-            has_clock ? m_config.clock.now_ns(m_config.clock.context) : 0U;
+        const timestamp_ns end_ns = has_clock ? m_config.clock.now_ns(m_config.clock.context) : 0U;
         scoped_critical lock(m_config.sync);
         res.more_work_pending = has_ready_work_locked(end_ns, has_clock);
     }
@@ -999,11 +992,9 @@ poll_result executor::run_once(execution_policy policy) noexcept
     timestamp_ns deadline_ns = 0U;
 
     {
-        const timestamp_ns now_ns =
-            has_clock ? m_config.clock.now_ns(m_config.clock.context) : 0U;
+        const timestamp_ns now_ns = has_clock ? m_config.clock.now_ns(m_config.clock.context) : 0U;
         scoped_critical lock(m_config.sync);
-        if (!m_stop_requested && !has_ready_work_locked(now_ns, has_clock) &&
-            m_config.wait.valid())
+        if (!m_stop_requested && !has_ready_work_locked(now_ns, has_clock) && m_config.wait.valid())
         {
             m_wait_state = wait_state::sleeping;
             need_wait = true;
@@ -1113,8 +1104,7 @@ status executor::run(execution_policy policy) noexcept
             bool do_cancel_cleanup = false;
             {
                 scoped_critical lock(m_config.sync);
-                do_cancel_cleanup =
-                    m_stop_requested && (m_shutdown_mode == shutdown_mode::cancel);
+                do_cancel_cleanup = m_stop_requested && (m_shutdown_mode == shutdown_mode::cancel);
             }
             if (do_cancel_cleanup)
             {

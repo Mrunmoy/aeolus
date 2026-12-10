@@ -1,0 +1,121 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Mrunmoy <mrunmoy@gmail.com>
+
+name: Release
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Semantic version tag (e.g. v0.1.0)"
+        required: true
+        type: string
+      release_sha:
+        description: "Exact 40-character commit SHA on main with green main-push CI"
+        required: true
+        type: string
+      publish_authorized:
+        description: "Explicit publication authorization (must be true)"
+        required: true
+        type: boolean
+        default: false
+
+concurrency:
+  group: aeolus-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  verify-and-publish:
+    name: Verify Release Eligibility & Publish
+    runs-on: ubuntu-24.04
+    if: >
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main') ||
+      (github.event_name == 'workflow_dispatch' &&
+       inputs.publish_authorized == true)
+    steps:
+      - name: Resolve release target SHA
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_run" ]]; then
+            echo "mode=auto" >> "$GITHUB_OUTPUT"
+            echo "sha=${{ github.event.workflow_run.head_sha }}" >> "$GITHUB_OUTPUT"
+            echo "ci_conclusion=${{ github.event.workflow_run.conclusion }}" >> "$GITHUB_OUTPUT"
+            echo "ci_event=${{ github.event.workflow_run.event }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=manual" >> "$GITHUB_OUTPUT"
+            echo "sha=${{ inputs.release_sha }}" >> "$GITHUB_OUTPUT"
+            CI_STATE="$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=${{ inputs.release_sha }}" --jq '.workflow_runs[0].conclusion // "missing"')"
+            echo "ci_conclusion=${CI_STATE}" >> "$GITHUB_OUTPUT"
+            echo "ci_event=push" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.target.outputs.sha }}
+          fetch-depth: 0
+
+      - name: Evaluate strict release gate
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          CMAKE_VER="$(grep -E 'VERSION [0-9]+\.[0-9]+\.[0-9]+' CMakeLists.txt | head -n 1 | awk '{print $2}')"
+          REQ_VER="${{ inputs.version }}"
+          if [[ -z "${REQ_VER}" ]]; then
+            REQ_VER="v${CMAKE_VER}"
+          fi
+          echo "version=${REQ_VER}" >> "$GITHUB_OUTPUT"
+
+          PR_JSON="$(gh api "repos/${{ github.repository }}/commits/${{ steps.target.outputs.sha }}/pulls" --jq '[.[] | select(.merged_at != null and .base.ref == "main")] | .[0] // {}')"
+          PR_MERGED="$(jq -r 'if .merged_at then true else false end' <<< "${PR_JSON}")"
+          PR_BASE="$(jq -r '.base.ref // ""' <<< "${PR_JSON}")"
+          PR_MERGE_SHA="$(jq -r '.merge_commit_sha // ""' <<< "${PR_JSON}")"
+          TAGS_JSON="$(git tag -l 'v*' | jq -R . | jq -s .)"
+
+          cat > /tmp/aeolus-gate.json <<EOF
+          {
+            "mode": "${{ steps.target.outputs.mode }}",
+            "repository": "${{ github.repository }}",
+            "target_branch": "main",
+            "release_sha": "${{ steps.target.outputs.sha }}",
+            "version": "${REQ_VER}",
+            "cmake_version": "${CMAKE_VER}",
+            "ci_conclusion": "${{ steps.target.outputs.ci_conclusion }}",
+            "ci_head_sha": "${{ steps.target.outputs.sha }}",
+            "ci_event": "${{ steps.target.outputs.ci_event }}",
+            "pr_merged": ${PR_MERGED},
+            "pr_base_ref": "${PR_BASE}",
+            "pr_merge_commit_sha": "${PR_MERGE_SHA}",
+            "existing_tags": ${TAGS_JSON},
+            "publish_authorized": true
+          }
+          EOF
+          python3 tools/release_gate.py --input-json /tmp/aeolus-gate.json
+
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build cmake gcc g++ gcc-arm-none-eabi libnewlib-arm-none-eabi
+
+      - name: Build release packages
+        run: ./tools/release.sh package "${{ steps.gate.outputs.version }}"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.gate.outputs.version }}" \
+            --target "${{ steps.target.outputs.sha }}" \
+            --title "Aeolus ${{ steps.gate.outputs.version }}" \
+            --generate-notes \
+            dist/*.tar.gz dist/SHA256SUMS.txt

@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Mrunmoy <mrunmoy@gmail.com>
 
 #include "aeolus/c_api/aeolus.h"
-
 #include "aeolus/core/executor.hpp"
 
 #include <cstring>
@@ -101,8 +100,7 @@ aeolus::timestamp_ns c_clock_now_bridge(void* ctx) noexcept
     return c->now_ns(c->context);
 }
 
-aeolus::status c_wait_until_bridge(void* ctx,
-                                   aeolus::timestamp_ns deadline_ns,
+aeolus::status c_wait_until_bridge(void* ctx, aeolus::timestamp_ns deadline_ns,
                                    bool has_deadline) noexcept
 {
     const auto* w = static_cast<const aeolus_wait_ops_t*>(ctx);
@@ -310,527 +308,515 @@ c_work_trampoline* acquire_work_trampoline(c_executor_wrapper* wrapper) noexcept
 extern "C"
 {
 
-const char* aeolus_version_string(void)
-{
-    return aeolus::k_version_string;
-}
-
-const char* aeolus_status_string(aeolus_status_t code)
-{
-    return aeolus::to_string(to_cpp_status(code));
-}
-
-void aeolus_config_default(aeolus_config_t* out_cfg)
-{
-    if (out_cfg == nullptr)
+    const char* aeolus_version_string(void)
     {
-        return;
-    }
-    std::memset(out_cfg, 0, sizeof(*out_cfg));
-    out_cfg->max_sources = 16U;
-    out_cfg->max_work_items = 32U;
-    out_cfg->max_timers = 16U;
-    out_cfg->default_policy.max_operations = 64U;
-    out_cfg->default_policy.max_duration_ns = 0U;
-}
-
-size_t aeolus_storage_size(const aeolus_config_t* cfg)
-{
-    if (cfg == nullptr)
-    {
-        return 0U;
-    }
-    return compute_total_c_storage(*cfg);
-}
-
-size_t aeolus_storage_align(const aeolus_config_t* cfg)
-{
-    if (cfg == nullptr)
-    {
-        return 1U;
-    }
-    return c_trampoline_alignment();
-}
-
-aeolus_status_t aeolus_executor_init(aeolus_executor_t* exec,
-                                     const aeolus_config_t* cfg,
-                                     void* storage,
-                                     size_t storage_bytes)
-{
-    if ((exec == nullptr) || (cfg == nullptr))
-    {
-        return AEOLUS_ERR_INVALID_ARGUMENT;
+        return aeolus::k_version_string;
     }
 
-    const std::size_t req_bytes = compute_total_c_storage(*cfg);
-    const std::size_t req_align = c_trampoline_alignment();
-    if ((storage == nullptr) || (storage_bytes < req_bytes))
+    const char* aeolus_status_string(aeolus_status_t code)
     {
-        return AEOLUS_ERR_INSUFFICIENT_STORAGE;
-    }
-    if ((reinterpret_cast<std::uintptr_t>(storage) % req_align) != 0U)
-    {
-        return AEOLUS_ERR_MISALIGNED_STORAGE;
+        return aeolus::to_string(to_cpp_status(code));
     }
 
-    auto* wrapper = ::new (static_cast<void*>(exec)) c_executor_wrapper{};
-    const aeolus::executor_config cpp_cfg = to_cpp_config(*cfg, wrapper);
-    const aeolus::storage_layout core_req = aeolus::storage_requirements(cpp_cfg);
-
-    auto* base = static_cast<std::byte*>(storage);
-    const aeolus::status st = wrapper->exec.init(cpp_cfg, base, core_req.bytes);
-    if (st != aeolus::status::ok)
+    void aeolus_config_default(aeolus_config_t* out_cfg)
     {
-        wrapper->~c_executor_wrapper();
+        if (out_cfg == nullptr)
+        {
+            return;
+        }
+        std::memset(out_cfg, 0, sizeof(*out_cfg));
+        out_cfg->max_sources = 16U;
+        out_cfg->max_work_items = 32U;
+        out_cfg->max_timers = 16U;
+        out_cfg->default_policy.max_operations = 64U;
+        out_cfg->default_policy.max_duration_ns = 0U;
+    }
+
+    size_t aeolus_storage_size(const aeolus_config_t* cfg)
+    {
+        if (cfg == nullptr)
+        {
+            return 0U;
+        }
+        return compute_total_c_storage(*cfg);
+    }
+
+    size_t aeolus_storage_align(const aeolus_config_t* cfg)
+    {
+        if (cfg == nullptr)
+        {
+            return 1U;
+        }
+        return c_trampoline_alignment();
+    }
+
+    aeolus_status_t aeolus_executor_init(aeolus_executor_t* exec, const aeolus_config_t* cfg,
+                                         void* storage, size_t storage_bytes)
+    {
+        if ((exec == nullptr) || (cfg == nullptr))
+        {
+            return AEOLUS_ERR_INVALID_ARGUMENT;
+        }
+
+        const std::size_t req_bytes = compute_total_c_storage(*cfg);
+        const std::size_t req_align = c_trampoline_alignment();
+        if ((storage == nullptr) || (storage_bytes < req_bytes))
+        {
+            return AEOLUS_ERR_INSUFFICIENT_STORAGE;
+        }
+        if ((reinterpret_cast<std::uintptr_t>(storage) % req_align) != 0U)
+        {
+            return AEOLUS_ERR_MISALIGNED_STORAGE;
+        }
+
+        auto* wrapper = ::new (static_cast<void*>(exec)) c_executor_wrapper{};
+        const aeolus::executor_config cpp_cfg = to_cpp_config(*cfg, wrapper);
+        const aeolus::storage_layout core_req = aeolus::storage_requirements(cpp_cfg);
+
+        auto* base = static_cast<std::byte*>(storage);
+        const aeolus::status st = wrapper->exec.init(cpp_cfg, base, core_req.bytes);
+        if (st != aeolus::status::ok)
+        {
+            wrapper->~c_executor_wrapper();
+            return to_c_status(st);
+        }
+
+        std::size_t offset = core_req.bytes;
+        wrapper->max_sources = cfg->max_sources;
+        wrapper->max_work_items = cfg->max_work_items;
+        wrapper->max_timers = cfg->max_timers;
+
+        if (cfg->max_sources > 0U)
+        {
+            offset = aeolus::detail::align_up(offset, alignof(c_source_trampoline));
+            wrapper->source_trampolines = reinterpret_cast<c_source_trampoline*>(base + offset);
+            for (uint32_t i = 0U; i < cfg->max_sources; ++i)
+            {
+                ::new (static_cast<void*>(&wrapper->source_trampolines[i])) c_source_trampoline{};
+            }
+            offset += static_cast<std::size_t>(cfg->max_sources) * sizeof(c_source_trampoline);
+        }
+
+        if (cfg->max_work_items > 0U)
+        {
+            offset = aeolus::detail::align_up(offset, alignof(c_work_trampoline));
+            wrapper->work_trampolines = reinterpret_cast<c_work_trampoline*>(base + offset);
+            for (uint32_t i = 0U; i < cfg->max_work_items; ++i)
+            {
+                ::new (static_cast<void*>(&wrapper->work_trampolines[i])) c_work_trampoline{};
+            }
+            offset += static_cast<std::size_t>(cfg->max_work_items) * sizeof(c_work_trampoline);
+        }
+
+        if (cfg->max_timers > 0U)
+        {
+            offset = aeolus::detail::align_up(offset, alignof(c_timer_trampoline));
+            wrapper->timer_trampolines = reinterpret_cast<c_timer_trampoline*>(base + offset);
+            for (uint32_t i = 0U; i < cfg->max_timers; ++i)
+            {
+                ::new (static_cast<void*>(&wrapper->timer_trampolines[i])) c_timer_trampoline{};
+            }
+        }
+
+        wrapper->constructed = true;
+        return AEOLUS_OK;
+    }
+
+    aeolus_status_t aeolus_executor_deinit(aeolus_executor_t* exec)
+    {
+        if (exec == nullptr)
+        {
+            return AEOLUS_ERR_INVALID_ARGUMENT;
+        }
+        c_executor_wrapper* wrapper = to_wrapper(exec);
+        if (!wrapper->constructed)
+        {
+            return AEOLUS_ERR_NOT_INITIALIZED;
+        }
+        const aeolus::status st = wrapper->exec.deinit();
+        if (st == aeolus::status::ok)
+        {
+            wrapper->constructed = false;
+            wrapper->~c_executor_wrapper();
+        }
         return to_c_status(st);
     }
 
-    std::size_t offset = core_req.bytes;
-    wrapper->max_sources = cfg->max_sources;
-    wrapper->max_work_items = cfg->max_work_items;
-    wrapper->max_timers = cfg->max_timers;
-
-    if (cfg->max_sources > 0U)
+    aeolus_status_t aeolus_register_source(aeolus_executor_t* exec, aeolus_source_cb_t callback,
+                                           void* context, aeolus_source_id_t* out_id)
     {
-        offset = aeolus::detail::align_up(offset, alignof(c_source_trampoline));
-        wrapper->source_trampolines = reinterpret_cast<c_source_trampoline*>(base + offset);
-        for (uint32_t i = 0U; i < cfg->max_sources; ++i)
+        if ((exec == nullptr) || (callback == nullptr) || (out_id == nullptr))
         {
-            ::new (static_cast<void*>(&wrapper->source_trampolines[i])) c_source_trampoline{};
+            return AEOLUS_ERR_INVALID_ARGUMENT;
         }
-        offset += static_cast<std::size_t>(cfg->max_sources) * sizeof(c_source_trampoline);
-    }
-
-    if (cfg->max_work_items > 0U)
-    {
-        offset = aeolus::detail::align_up(offset, alignof(c_work_trampoline));
-        wrapper->work_trampolines = reinterpret_cast<c_work_trampoline*>(base + offset);
-        for (uint32_t i = 0U; i < cfg->max_work_items; ++i)
+        c_executor_wrapper* wrapper = to_wrapper(exec);
+        if (!wrapper->constructed)
         {
-            ::new (static_cast<void*>(&wrapper->work_trampolines[i])) c_work_trampoline{};
+            return AEOLUS_ERR_NOT_INITIALIZED;
         }
-        offset += static_cast<std::size_t>(cfg->max_work_items) * sizeof(c_work_trampoline);
-    }
-
-    if (cfg->max_timers > 0U)
-    {
-        offset = aeolus::detail::align_up(offset, alignof(c_timer_trampoline));
-        wrapper->timer_trampolines = reinterpret_cast<c_timer_trampoline*>(base + offset);
-        for (uint32_t i = 0U; i < cfg->max_timers; ++i)
+        const auto res = wrapper->exec.register_source(&source_callback_bridge, wrapper);
+        if (!res.ok())
         {
-            ::new (static_cast<void*>(&wrapper->timer_trampolines[i])) c_timer_trampoline{};
+            return to_c_status(res.error());
         }
-    }
-
-    wrapper->constructed = true;
-    return AEOLUS_OK;
-}
-
-aeolus_status_t aeolus_executor_deinit(aeolus_executor_t* exec)
-{
-    if (exec == nullptr)
-    {
-        return AEOLUS_ERR_INVALID_ARGUMENT;
-    }
-    c_executor_wrapper* wrapper = to_wrapper(exec);
-    if (!wrapper->constructed)
-    {
-        return AEOLUS_ERR_NOT_INITIALIZED;
-    }
-    const aeolus::status st = wrapper->exec.deinit();
-    if (st == aeolus::status::ok)
-    {
-        wrapper->constructed = false;
-        wrapper->~c_executor_wrapper();
-    }
-    return to_c_status(st);
-}
-
-aeolus_status_t aeolus_register_source(aeolus_executor_t* exec,
-                                       aeolus_source_cb_t callback,
-                                       void* context,
-                                       aeolus_source_id_t* out_id)
-{
-    if ((exec == nullptr) || (callback == nullptr) || (out_id == nullptr))
-    {
-        return AEOLUS_ERR_INVALID_ARGUMENT;
-    }
-    c_executor_wrapper* wrapper = to_wrapper(exec);
-    if (!wrapper->constructed)
-    {
-        return AEOLUS_ERR_NOT_INITIALIZED;
-    }
-    const auto res = wrapper->exec.register_source(&source_callback_bridge, wrapper);
-    if (!res.ok())
-    {
-        return to_c_status(res.error());
-    }
-    wrapper->source_trampolines[res.value().index].cb = callback;
-    wrapper->source_trampolines[res.value().index].ctx = context;
-    out_id->index = res.value().index;
-    out_id->generation = res.value().generation;
-    return AEOLUS_OK;
-}
-
-aeolus_status_t aeolus_unregister_source(aeolus_executor_t* exec, aeolus_source_id_t id)
-{
-    if (exec == nullptr)
-    {
-        return AEOLUS_ERR_INVALID_ARGUMENT;
-    }
-    c_executor_wrapper* wrapper = to_wrapper(exec);
-    if (!wrapper->constructed)
-    {
-        return AEOLUS_ERR_NOT_INITIALIZED;
-    }
-    const aeolus::status st =
-        wrapper->exec.unregister_source(aeolus::source_id{id.index, id.generation});
-    if ((st == aeolus::status::ok) && (id.index < wrapper->max_sources))
-    {
-        wrapper->source_trampolines[id.index].cb = nullptr;
-        wrapper->source_trampolines[id.index].ctx = nullptr;
-    }
-    return to_c_status(st);
-}
-
-aeolus_status_t aeolus_dispatch_direct(aeolus_executor_t* exec,
-                                       aeolus_source_id_t id,
-                                       aeolus_event_mask_t events)
-{
-    if (exec == nullptr)
-    {
-        return AEOLUS_ERR_INVALID_ARGUMENT;
-    }
-    c_executor_wrapper* wrapper = to_wrapper(exec);
-    if (!wrapper->constructed)
-    {
-        return AEOLUS_ERR_NOT_INITIALIZED;
-    }
-    return to_c_status(
-        wrapper->exec.dispatch_direct(aeolus::source_id{id.index, id.generation}, events));
-}
-
-aeolus_status_t aeolus_notify(aeolus_executor_t* exec,
-                              aeolus_source_id_t id,
-                              aeolus_event_mask_t events)
-{
-    if (exec == nullptr)
-    {
-        return AEOLUS_ERR_INVALID_ARGUMENT;
-    }
-    c_executor_wrapper* wrapper = to_wrapper(exec);
-    if (!wrapper->constructed)
-    {
-        return AEOLUS_ERR_NOT_INITIALIZED;
-    }
-    return to_c_status(wrapper->exec.notify(aeolus::source_id{id.index, id.generation}, events));
-}
-
-aeolus_status_t aeolus_notify_from_isr(aeolus_executor_t* exec,
-                                       aeolus_source_id_t id,
-                                       aeolus_event_mask_t events)
-{
-    if (exec == nullptr)
-    {
-        return AEOLUS_ERR_INVALID_ARGUMENT;
-    }
-    c_executor_wrapper* wrapper = to_wrapper(exec);
-    if (!wrapper->constructed)
-    {
-        return AEOLUS_ERR_NOT_INITIALIZED;
-    }
-    return to_c_status(
-        wrapper->exec.notify_from_isr(aeolus::source_id{id.index, id.generation}, events));
-}
-
-aeolus_status_t aeolus_post_work(aeolus_executor_t* exec,
-                                 aeolus_work_cb_t execute,
-                                 aeolus_work_cancel_cb_t on_cancel,
-                                 void* context,
-                                 aeolus_work_id_t* out_id)
-{
-    if ((exec == nullptr) || (execute == nullptr))
-    {
-        return AEOLUS_ERR_INVALID_ARGUMENT;
-    }
-    c_executor_wrapper* wrapper = to_wrapper(exec);
-    if (!wrapper->constructed)
-    {
-        return AEOLUS_ERR_NOT_INITIALIZED;
-    }
-    c_work_trampoline* tr = acquire_work_trampoline(wrapper);
-    if (tr == nullptr)
-    {
-        return AEOLUS_ERR_CAPACITY_EXHAUSTED;
-    }
-    tr->exec_cb = execute;
-    tr->cancel_cb = on_cancel;
-    tr->ctx = context;
-
-    aeolus::work_item item{};
-    item.execute = &work_exec_bridge;
-    item.on_cancel = &work_cancel_bridge;
-    item.context = tr;
-
-    const auto res = wrapper->exec.post(item);
-    if (!res.ok())
-    {
-        tr->exec_cb = nullptr;
-        tr->cancel_cb = nullptr;
-        tr->ctx = nullptr;
-        tr->in_use = false;
-        return to_c_status(res.error());
-    }
-    if (out_id != nullptr)
-    {
+        wrapper->source_trampolines[res.value().index].cb = callback;
+        wrapper->source_trampolines[res.value().index].ctx = context;
         out_id->index = res.value().index;
         out_id->generation = res.value().generation;
+        return AEOLUS_OK;
     }
-    return AEOLUS_OK;
-}
 
-aeolus_status_t aeolus_post_work_from_isr(aeolus_executor_t* exec,
-                                          aeolus_work_cb_t execute,
-                                          aeolus_work_cancel_cb_t on_cancel,
-                                          void* context,
-                                          aeolus_work_id_t* out_id)
-{
-    if ((exec == nullptr) || (execute == nullptr))
+    aeolus_status_t aeolus_unregister_source(aeolus_executor_t* exec, aeolus_source_id_t id)
     {
-        return AEOLUS_ERR_INVALID_ARGUMENT;
+        if (exec == nullptr)
+        {
+            return AEOLUS_ERR_INVALID_ARGUMENT;
+        }
+        c_executor_wrapper* wrapper = to_wrapper(exec);
+        if (!wrapper->constructed)
+        {
+            return AEOLUS_ERR_NOT_INITIALIZED;
+        }
+        const aeolus::status st =
+            wrapper->exec.unregister_source(aeolus::source_id{id.index, id.generation});
+        if ((st == aeolus::status::ok) && (id.index < wrapper->max_sources))
+        {
+            wrapper->source_trampolines[id.index].cb = nullptr;
+            wrapper->source_trampolines[id.index].ctx = nullptr;
+        }
+        return to_c_status(st);
     }
-    c_executor_wrapper* wrapper = to_wrapper(exec);
-    if (!wrapper->constructed)
-    {
-        return AEOLUS_ERR_NOT_INITIALIZED;
-    }
-    c_work_trampoline* tr = acquire_work_trampoline(wrapper);
-    if (tr == nullptr)
-    {
-        return AEOLUS_ERR_CAPACITY_EXHAUSTED;
-    }
-    tr->exec_cb = execute;
-    tr->cancel_cb = on_cancel;
-    tr->ctx = context;
 
-    aeolus::work_item item{};
-    item.execute = &work_exec_bridge;
-    item.on_cancel = &work_cancel_bridge;
-    item.context = tr;
-
-    const auto res = wrapper->exec.post_from_isr(item);
-    if (!res.ok())
+    aeolus_status_t aeolus_dispatch_direct(aeolus_executor_t* exec, aeolus_source_id_t id,
+                                           aeolus_event_mask_t events)
     {
-        tr->exec_cb = nullptr;
-        tr->cancel_cb = nullptr;
-        tr->ctx = nullptr;
-        tr->in_use = false;
-        return to_c_status(res.error());
+        if (exec == nullptr)
+        {
+            return AEOLUS_ERR_INVALID_ARGUMENT;
+        }
+        c_executor_wrapper* wrapper = to_wrapper(exec);
+        if (!wrapper->constructed)
+        {
+            return AEOLUS_ERR_NOT_INITIALIZED;
+        }
+        return to_c_status(
+            wrapper->exec.dispatch_direct(aeolus::source_id{id.index, id.generation}, events));
     }
-    if (out_id != nullptr)
+
+    aeolus_status_t aeolus_notify(aeolus_executor_t* exec, aeolus_source_id_t id,
+                                  aeolus_event_mask_t events)
     {
+        if (exec == nullptr)
+        {
+            return AEOLUS_ERR_INVALID_ARGUMENT;
+        }
+        c_executor_wrapper* wrapper = to_wrapper(exec);
+        if (!wrapper->constructed)
+        {
+            return AEOLUS_ERR_NOT_INITIALIZED;
+        }
+        return to_c_status(
+            wrapper->exec.notify(aeolus::source_id{id.index, id.generation}, events));
+    }
+
+    aeolus_status_t aeolus_notify_from_isr(aeolus_executor_t* exec, aeolus_source_id_t id,
+                                           aeolus_event_mask_t events)
+    {
+        if (exec == nullptr)
+        {
+            return AEOLUS_ERR_INVALID_ARGUMENT;
+        }
+        c_executor_wrapper* wrapper = to_wrapper(exec);
+        if (!wrapper->constructed)
+        {
+            return AEOLUS_ERR_NOT_INITIALIZED;
+        }
+        return to_c_status(
+            wrapper->exec.notify_from_isr(aeolus::source_id{id.index, id.generation}, events));
+    }
+
+    aeolus_status_t aeolus_post_work(aeolus_executor_t* exec, aeolus_work_cb_t execute,
+                                     aeolus_work_cancel_cb_t on_cancel, void* context,
+                                     aeolus_work_id_t* out_id)
+    {
+        if ((exec == nullptr) || (execute == nullptr))
+        {
+            return AEOLUS_ERR_INVALID_ARGUMENT;
+        }
+        c_executor_wrapper* wrapper = to_wrapper(exec);
+        if (!wrapper->constructed)
+        {
+            return AEOLUS_ERR_NOT_INITIALIZED;
+        }
+        c_work_trampoline* tr = acquire_work_trampoline(wrapper);
+        if (tr == nullptr)
+        {
+            return AEOLUS_ERR_CAPACITY_EXHAUSTED;
+        }
+        tr->exec_cb = execute;
+        tr->cancel_cb = on_cancel;
+        tr->ctx = context;
+
+        aeolus::work_item item{};
+        item.execute = &work_exec_bridge;
+        item.on_cancel = &work_cancel_bridge;
+        item.context = tr;
+
+        const auto res = wrapper->exec.post(item);
+        if (!res.ok())
+        {
+            tr->exec_cb = nullptr;
+            tr->cancel_cb = nullptr;
+            tr->ctx = nullptr;
+            tr->in_use = false;
+            return to_c_status(res.error());
+        }
+        if (out_id != nullptr)
+        {
+            out_id->index = res.value().index;
+            out_id->generation = res.value().generation;
+        }
+        return AEOLUS_OK;
+    }
+
+    aeolus_status_t aeolus_post_work_from_isr(aeolus_executor_t* exec, aeolus_work_cb_t execute,
+                                              aeolus_work_cancel_cb_t on_cancel, void* context,
+                                              aeolus_work_id_t* out_id)
+    {
+        if ((exec == nullptr) || (execute == nullptr))
+        {
+            return AEOLUS_ERR_INVALID_ARGUMENT;
+        }
+        c_executor_wrapper* wrapper = to_wrapper(exec);
+        if (!wrapper->constructed)
+        {
+            return AEOLUS_ERR_NOT_INITIALIZED;
+        }
+        c_work_trampoline* tr = acquire_work_trampoline(wrapper);
+        if (tr == nullptr)
+        {
+            return AEOLUS_ERR_CAPACITY_EXHAUSTED;
+        }
+        tr->exec_cb = execute;
+        tr->cancel_cb = on_cancel;
+        tr->ctx = context;
+
+        aeolus::work_item item{};
+        item.execute = &work_exec_bridge;
+        item.on_cancel = &work_cancel_bridge;
+        item.context = tr;
+
+        const auto res = wrapper->exec.post_from_isr(item);
+        if (!res.ok())
+        {
+            tr->exec_cb = nullptr;
+            tr->cancel_cb = nullptr;
+            tr->ctx = nullptr;
+            tr->in_use = false;
+            return to_c_status(res.error());
+        }
+        if (out_id != nullptr)
+        {
+            out_id->index = res.value().index;
+            out_id->generation = res.value().generation;
+        }
+        return AEOLUS_OK;
+    }
+
+    aeolus_status_t aeolus_cancel_work(aeolus_executor_t* exec, aeolus_work_id_t id)
+    {
+        if (exec == nullptr)
+        {
+            return AEOLUS_ERR_INVALID_ARGUMENT;
+        }
+        c_executor_wrapper* wrapper = to_wrapper(exec);
+        if (!wrapper->constructed)
+        {
+            return AEOLUS_ERR_NOT_INITIALIZED;
+        }
+        return to_c_status(wrapper->exec.cancel_work(aeolus::work_id{id.index, id.generation}));
+    }
+
+    aeolus_status_t aeolus_register_timer(aeolus_executor_t* exec,
+                                          aeolus_timestamp_ns_t deadline_ns,
+                                          aeolus_duration_ns_t period_ns,
+                                          aeolus_timer_policy_t policy, aeolus_timer_cb_t callback,
+                                          void* context, aeolus_timer_id_t* out_id)
+    {
+        if ((exec == nullptr) || (callback == nullptr) || (out_id == nullptr))
+        {
+            return AEOLUS_ERR_INVALID_ARGUMENT;
+        }
+        c_executor_wrapper* wrapper = to_wrapper(exec);
+        if (!wrapper->constructed)
+        {
+            return AEOLUS_ERR_NOT_INITIALIZED;
+        }
+        const auto res = wrapper->exec.register_timer(deadline_ns, period_ns,
+                                                      static_cast<aeolus::timer_policy>(policy),
+                                                      &timer_callback_bridge, wrapper);
+        if (!res.ok())
+        {
+            return to_c_status(res.error());
+        }
+        wrapper->timer_trampolines[res.value().index].cb = callback;
+        wrapper->timer_trampolines[res.value().index].ctx = context;
         out_id->index = res.value().index;
         out_id->generation = res.value().generation;
+        return AEOLUS_OK;
     }
-    return AEOLUS_OK;
-}
 
-aeolus_status_t aeolus_cancel_work(aeolus_executor_t* exec, aeolus_work_id_t id)
-{
-    if (exec == nullptr)
+    aeolus_status_t aeolus_cancel_timer(aeolus_executor_t* exec, aeolus_timer_id_t id)
     {
-        return AEOLUS_ERR_INVALID_ARGUMENT;
+        if (exec == nullptr)
+        {
+            return AEOLUS_ERR_INVALID_ARGUMENT;
+        }
+        c_executor_wrapper* wrapper = to_wrapper(exec);
+        if (!wrapper->constructed)
+        {
+            return AEOLUS_ERR_NOT_INITIALIZED;
+        }
+        const aeolus::status st =
+            wrapper->exec.cancel_timer(aeolus::timer_id{id.index, id.generation});
+        if ((st == aeolus::status::ok) && (id.index < wrapper->max_timers))
+        {
+            wrapper->timer_trampolines[id.index].cb = nullptr;
+            wrapper->timer_trampolines[id.index].ctx = nullptr;
+        }
+        return to_c_status(st);
     }
-    c_executor_wrapper* wrapper = to_wrapper(exec);
-    if (!wrapper->constructed)
-    {
-        return AEOLUS_ERR_NOT_INITIALIZED;
-    }
-    return to_c_status(wrapper->exec.cancel_work(aeolus::work_id{id.index, id.generation}));
-}
 
-aeolus_status_t aeolus_register_timer(aeolus_executor_t* exec,
-                                      aeolus_timestamp_ns_t deadline_ns,
-                                      aeolus_duration_ns_t period_ns,
-                                      aeolus_timer_policy_t policy,
-                                      aeolus_timer_cb_t callback,
-                                      void* context,
-                                      aeolus_timer_id_t* out_id)
-{
-    if ((exec == nullptr) || (callback == nullptr) || (out_id == nullptr))
+    aeolus_poll_result_t aeolus_poll_one(aeolus_executor_t* exec)
     {
-        return AEOLUS_ERR_INVALID_ARGUMENT;
+        if (exec == nullptr)
+        {
+            return aeolus_poll_result_t{AEOLUS_ERR_INVALID_ARGUMENT, 0U, false};
+        }
+        c_executor_wrapper* wrapper = to_wrapper(exec);
+        if (!wrapper->constructed)
+        {
+            return aeolus_poll_result_t{AEOLUS_ERR_NOT_INITIALIZED, 0U, false};
+        }
+        return to_c_poll_result(wrapper->exec.poll_one());
     }
-    c_executor_wrapper* wrapper = to_wrapper(exec);
-    if (!wrapper->constructed)
-    {
-        return AEOLUS_ERR_NOT_INITIALIZED;
-    }
-    const auto res = wrapper->exec.register_timer(
-        deadline_ns, period_ns, static_cast<aeolus::timer_policy>(policy), &timer_callback_bridge,
-        wrapper);
-    if (!res.ok())
-    {
-        return to_c_status(res.error());
-    }
-    wrapper->timer_trampolines[res.value().index].cb = callback;
-    wrapper->timer_trampolines[res.value().index].ctx = context;
-    out_id->index = res.value().index;
-    out_id->generation = res.value().generation;
-    return AEOLUS_OK;
-}
 
-aeolus_status_t aeolus_cancel_timer(aeolus_executor_t* exec, aeolus_timer_id_t id)
-{
-    if (exec == nullptr)
+    aeolus_poll_result_t aeolus_poll(aeolus_executor_t* exec, aeolus_execution_policy_t policy)
     {
-        return AEOLUS_ERR_INVALID_ARGUMENT;
+        if (exec == nullptr)
+        {
+            return aeolus_poll_result_t{AEOLUS_ERR_INVALID_ARGUMENT, 0U, false};
+        }
+        c_executor_wrapper* wrapper = to_wrapper(exec);
+        if (!wrapper->constructed)
+        {
+            return aeolus_poll_result_t{AEOLUS_ERR_NOT_INITIALIZED, 0U, false};
+        }
+        return to_c_poll_result(wrapper->exec.poll(
+            aeolus::execution_policy{policy.max_operations, policy.max_duration_ns}));
     }
-    c_executor_wrapper* wrapper = to_wrapper(exec);
-    if (!wrapper->constructed)
-    {
-        return AEOLUS_ERR_NOT_INITIALIZED;
-    }
-    const aeolus::status st =
-        wrapper->exec.cancel_timer(aeolus::timer_id{id.index, id.generation});
-    if ((st == aeolus::status::ok) && (id.index < wrapper->max_timers))
-    {
-        wrapper->timer_trampolines[id.index].cb = nullptr;
-        wrapper->timer_trampolines[id.index].ctx = nullptr;
-    }
-    return to_c_status(st);
-}
 
-aeolus_poll_result_t aeolus_poll_one(aeolus_executor_t* exec)
-{
-    if (exec == nullptr)
+    aeolus_poll_result_t aeolus_run_once(aeolus_executor_t* exec, aeolus_execution_policy_t policy)
     {
-        return aeolus_poll_result_t{AEOLUS_ERR_INVALID_ARGUMENT, 0U, false};
+        if (exec == nullptr)
+        {
+            return aeolus_poll_result_t{AEOLUS_ERR_INVALID_ARGUMENT, 0U, false};
+        }
+        c_executor_wrapper* wrapper = to_wrapper(exec);
+        if (!wrapper->constructed)
+        {
+            return aeolus_poll_result_t{AEOLUS_ERR_NOT_INITIALIZED, 0U, false};
+        }
+        return to_c_poll_result(wrapper->exec.run_once(
+            aeolus::execution_policy{policy.max_operations, policy.max_duration_ns}));
     }
-    c_executor_wrapper* wrapper = to_wrapper(exec);
-    if (!wrapper->constructed)
-    {
-        return aeolus_poll_result_t{AEOLUS_ERR_NOT_INITIALIZED, 0U, false};
-    }
-    return to_c_poll_result(wrapper->exec.poll_one());
-}
 
-aeolus_poll_result_t aeolus_poll(aeolus_executor_t* exec, aeolus_execution_policy_t policy)
-{
-    if (exec == nullptr)
+    aeolus_status_t aeolus_run(aeolus_executor_t* exec, aeolus_execution_policy_t policy)
     {
-        return aeolus_poll_result_t{AEOLUS_ERR_INVALID_ARGUMENT, 0U, false};
+        if (exec == nullptr)
+        {
+            return AEOLUS_ERR_INVALID_ARGUMENT;
+        }
+        c_executor_wrapper* wrapper = to_wrapper(exec);
+        if (!wrapper->constructed)
+        {
+            return AEOLUS_ERR_NOT_INITIALIZED;
+        }
+        return to_c_status(wrapper->exec.run(
+            aeolus::execution_policy{policy.max_operations, policy.max_duration_ns}));
     }
-    c_executor_wrapper* wrapper = to_wrapper(exec);
-    if (!wrapper->constructed)
-    {
-        return aeolus_poll_result_t{AEOLUS_ERR_NOT_INITIALIZED, 0U, false};
-    }
-    return to_c_poll_result(
-        wrapper->exec.poll(aeolus::execution_policy{policy.max_operations, policy.max_duration_ns}));
-}
 
-aeolus_poll_result_t aeolus_run_once(aeolus_executor_t* exec, aeolus_execution_policy_t policy)
-{
-    if (exec == nullptr)
+    aeolus_status_t aeolus_stop(aeolus_executor_t* exec)
     {
-        return aeolus_poll_result_t{AEOLUS_ERR_INVALID_ARGUMENT, 0U, false};
+        if (exec == nullptr)
+        {
+            return AEOLUS_ERR_INVALID_ARGUMENT;
+        }
+        c_executor_wrapper* wrapper = to_wrapper(exec);
+        if (!wrapper->constructed)
+        {
+            return AEOLUS_ERR_NOT_INITIALIZED;
+        }
+        return to_c_status(wrapper->exec.stop());
     }
-    c_executor_wrapper* wrapper = to_wrapper(exec);
-    if (!wrapper->constructed)
-    {
-        return aeolus_poll_result_t{AEOLUS_ERR_NOT_INITIALIZED, 0U, false};
-    }
-    return to_c_poll_result(wrapper->exec.run_once(
-        aeolus::execution_policy{policy.max_operations, policy.max_duration_ns}));
-}
 
-aeolus_status_t aeolus_run(aeolus_executor_t* exec, aeolus_execution_policy_t policy)
-{
-    if (exec == nullptr)
+    aeolus_status_t aeolus_shutdown(aeolus_executor_t* exec, aeolus_shutdown_mode_t mode)
     {
-        return AEOLUS_ERR_INVALID_ARGUMENT;
+        if (exec == nullptr)
+        {
+            return AEOLUS_ERR_INVALID_ARGUMENT;
+        }
+        c_executor_wrapper* wrapper = to_wrapper(exec);
+        if (!wrapper->constructed)
+        {
+            return AEOLUS_ERR_NOT_INITIALIZED;
+        }
+        return to_c_status(wrapper->exec.shutdown(static_cast<aeolus::shutdown_mode>(mode)));
     }
-    c_executor_wrapper* wrapper = to_wrapper(exec);
-    if (!wrapper->constructed)
-    {
-        return AEOLUS_ERR_NOT_INITIALIZED;
-    }
-    return to_c_status(
-        wrapper->exec.run(aeolus::execution_policy{policy.max_operations, policy.max_duration_ns}));
-}
 
-aeolus_status_t aeolus_stop(aeolus_executor_t* exec)
-{
-    if (exec == nullptr)
+    aeolus_status_t aeolus_reset_stop(aeolus_executor_t* exec)
     {
-        return AEOLUS_ERR_INVALID_ARGUMENT;
+        if (exec == nullptr)
+        {
+            return AEOLUS_ERR_INVALID_ARGUMENT;
+        }
+        c_executor_wrapper* wrapper = to_wrapper(exec);
+        if (!wrapper->constructed)
+        {
+            return AEOLUS_ERR_NOT_INITIALIZED;
+        }
+        return to_c_status(wrapper->exec.reset_stop());
     }
-    c_executor_wrapper* wrapper = to_wrapper(exec);
-    if (!wrapper->constructed)
-    {
-        return AEOLUS_ERR_NOT_INITIALIZED;
-    }
-    return to_c_status(wrapper->exec.stop());
-}
 
-aeolus_status_t aeolus_shutdown(aeolus_executor_t* exec, aeolus_shutdown_mode_t mode)
-{
-    if (exec == nullptr)
+    aeolus_status_t aeolus_get_stats(const aeolus_executor_t* exec, aeolus_stats_t* out_stats)
     {
-        return AEOLUS_ERR_INVALID_ARGUMENT;
+        if ((exec == nullptr) || (out_stats == nullptr))
+        {
+            return AEOLUS_ERR_INVALID_ARGUMENT;
+        }
+        const c_executor_wrapper* wrapper = to_wrapper(exec);
+        if (!wrapper->constructed)
+        {
+            return AEOLUS_ERR_NOT_INITIALIZED;
+        }
+        const aeolus::executor_stats st = wrapper->exec.stats();
+        out_stats->direct_dispatches = st.direct_dispatches;
+        out_stats->notifications_posted = st.notifications_posted;
+        out_stats->notifications_coalesced = st.notifications_coalesced;
+        out_stats->notifications_dispatched = st.notifications_dispatched;
+        out_stats->accepted_work = st.accepted_work;
+        out_stats->executed_work = st.executed_work;
+        out_stats->cancelled_work = st.cancelled_work;
+        out_stats->rejected_work = st.rejected_work;
+        out_stats->timers_fired = st.timers_fired;
+        out_stats->timers_missed_periods = st.timers_missed_periods;
+        out_stats->wakeups_issued = st.wakeups_issued;
+        out_stats->wakeups_elided = st.wakeups_elided;
+        out_stats->poll_cycles = st.poll_cycles;
+        out_stats->current_sources = st.current_sources;
+        out_stats->current_pending_work = st.current_pending_work;
+        out_stats->current_timers = st.current_timers;
+        return AEOLUS_OK;
     }
-    c_executor_wrapper* wrapper = to_wrapper(exec);
-    if (!wrapper->constructed)
-    {
-        return AEOLUS_ERR_NOT_INITIALIZED;
-    }
-    return to_c_status(wrapper->exec.shutdown(static_cast<aeolus::shutdown_mode>(mode)));
-}
-
-aeolus_status_t aeolus_reset_stop(aeolus_executor_t* exec)
-{
-    if (exec == nullptr)
-    {
-        return AEOLUS_ERR_INVALID_ARGUMENT;
-    }
-    c_executor_wrapper* wrapper = to_wrapper(exec);
-    if (!wrapper->constructed)
-    {
-        return AEOLUS_ERR_NOT_INITIALIZED;
-    }
-    return to_c_status(wrapper->exec.reset_stop());
-}
-
-aeolus_status_t aeolus_get_stats(const aeolus_executor_t* exec, aeolus_stats_t* out_stats)
-{
-    if ((exec == nullptr) || (out_stats == nullptr))
-    {
-        return AEOLUS_ERR_INVALID_ARGUMENT;
-    }
-    const c_executor_wrapper* wrapper = to_wrapper(exec);
-    if (!wrapper->constructed)
-    {
-        return AEOLUS_ERR_NOT_INITIALIZED;
-    }
-    const aeolus::executor_stats st = wrapper->exec.stats();
-    out_stats->direct_dispatches = st.direct_dispatches;
-    out_stats->notifications_posted = st.notifications_posted;
-    out_stats->notifications_coalesced = st.notifications_coalesced;
-    out_stats->notifications_dispatched = st.notifications_dispatched;
-    out_stats->accepted_work = st.accepted_work;
-    out_stats->executed_work = st.executed_work;
-    out_stats->cancelled_work = st.cancelled_work;
-    out_stats->rejected_work = st.rejected_work;
-    out_stats->timers_fired = st.timers_fired;
-    out_stats->timers_missed_periods = st.timers_missed_periods;
-    out_stats->wakeups_issued = st.wakeups_issued;
-    out_stats->wakeups_elided = st.wakeups_elided;
-    out_stats->poll_cycles = st.poll_cycles;
-    out_stats->current_sources = st.current_sources;
-    out_stats->current_pending_work = st.current_pending_work;
-    out_stats->current_timers = st.current_timers;
-    return AEOLUS_OK;
-}
 
 } // extern "C"

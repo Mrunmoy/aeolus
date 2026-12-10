@@ -41,8 +41,7 @@ void Reset_Handler(void)
     }
 }
 
-__attribute__((section(".isr_vector"), used))
-const uint32_t g_vector_table[16] = {
+__attribute__((section(".isr_vector"), used)) const uint32_t g_vector_table[16] = {
     (uint32_t)&_estack,
     (uint32_t)&Reset_Handler,
     (uint32_t)&Default_Handler, /* NMI */
@@ -57,6 +56,6 @@ const uint32_t g_vector_table[16] = {
     (uint32_t)&Default_Handler, /* SVCall */
     (uint32_t)&Default_Handler, /* DebugMonitor */
     0U,
-    (uint32_t)&PendSV_Handler,  /* PendSV */
-    (uint32_t)&SysTick_Handler  /* SysTick */
+    (uint32_t)&PendSV_Handler, /* PendSV */
+    (uint32_t)&SysTick_Handler /* SysTick */
 };

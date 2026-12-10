@@ -64,8 +64,7 @@ public:
     iocp_reactor(const iocp_reactor&) = delete;
     iocp_reactor& operator=(const iocp_reactor&) = delete;
 
-    [[nodiscard]] status init(executor& exec,
-                              completion_watch_slot* slots,
+    [[nodiscard]] status init(executor& exec, completion_watch_slot* slots,
                               std::uint32_t max_watches) noexcept;
 
     template <std::uint32_t MaxWatches>
@@ -89,7 +88,8 @@ public:
     [[nodiscard]] status unwatch(completion_watch_id id) noexcept;
 
 private:
-    static status wait_until_bridge(void* ctx, timestamp_ns deadline_ns, bool has_deadline) noexcept;
+    static status wait_until_bridge(void* ctx, timestamp_ns deadline_ns,
+                                    bool has_deadline) noexcept;
     static void wake_bridge(void* ctx) noexcept;
 
     executor* m_exec = nullptr;

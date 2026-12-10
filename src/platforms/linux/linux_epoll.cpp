@@ -87,9 +87,7 @@ epoll_reactor::~epoll_reactor() noexcept
     }
 }
 
-status epoll_reactor::init(executor& exec,
-                           fd_watch_slot* slots,
-                           std::uint32_t max_watches) noexcept
+status epoll_reactor::init(executor& exec, fd_watch_slot* slots, std::uint32_t max_watches) noexcept
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     if (m_initialized)
@@ -193,9 +191,7 @@ wait_ops epoll_reactor::ops() noexcept
     return wait_ops{&wait_until_bridge, &wake_bridge, nullptr, this};
 }
 
-result<fd_watch_id> epoll_reactor::watch_fd(int fd,
-                                            event_mask interest,
-                                            source_callback callback,
+result<fd_watch_id> epoll_reactor::watch_fd(int fd, event_mask interest, source_callback callback,
                                             void* context) noexcept
 {
     if ((fd < 0) || (callback == nullptr) || (interest == events::k_none))
@@ -324,8 +320,7 @@ status epoll_reactor::poll_ready_fds() noexcept
     return wait_internal(0);
 }
 
-status epoll_reactor::wait_until_bridge(void* ctx,
-                                        timestamp_ns deadline_ns,
+status epoll_reactor::wait_until_bridge(void* ctx, timestamp_ns deadline_ns,
                                         bool has_deadline) noexcept
 {
     auto* self = static_cast<epoll_reactor*>(ctx);

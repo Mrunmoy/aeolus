@@ -34,10 +34,12 @@ TEST(HostedPlatform, BlockingRunWakeupAndRestart)
     auto w_cb = [](aeolus::work_id, void* ctx) noexcept
     { static_cast<std::atomic<int>*>(ctx)->fetch_add(1, std::memory_order_relaxed); };
 
-    std::thread loop_thread([&]() {
-        const aeolus::status st = exec.run();
-        EXPECT_EQ(st, aeolus::status::ok);
-    });
+    std::thread loop_thread(
+        [&]()
+        {
+            const aeolus::status st = exec.run();
+            EXPECT_EQ(st, aeolus::status::ok);
+        });
 
     for (int i = 0; i < 10; ++i)
     {
@@ -49,10 +51,12 @@ TEST(HostedPlatform, BlockingRunWakeupAndRestart)
 
     // Restartable after quiescence.
     ASSERT_EQ(exec.reset_stop(), aeolus::status::ok);
-    std::thread loop_thread2([&]() {
-        const aeolus::status st = exec.run();
-        EXPECT_EQ(st, aeolus::status::ok);
-    });
+    std::thread loop_thread2(
+        [&]()
+        {
+            const aeolus::status st = exec.run();
+            EXPECT_EQ(st, aeolus::status::ok);
+        });
     ASSERT_TRUE(exec.post(aeolus::work_item{w_cb, nullptr, &runs}).ok());
     ASSERT_EQ(exec.stop(), aeolus::status::ok);
     loop_thread2.join();
@@ -97,11 +101,11 @@ TEST(HostedPlatform, ExceptionIsolationBoundary)
     };
     gctx.sink_ctx = &caught_msg;
 
-    auto second_cb = [](aeolus::work_id, void* ctx) noexcept
-    { *static_cast<bool*>(ctx) = true; };
+    auto second_cb = [](aeolus::work_id, void* ctx) noexcept { *static_cast<bool*>(ctx) = true; };
 
-    ASSERT_TRUE(exec.post(aeolus::work_item{&aeolus::hosted::guarded_work_trampoline, nullptr, &gctx})
-                    .ok());
+    ASSERT_TRUE(
+        exec.post(aeolus::work_item{&aeolus::hosted::guarded_work_trampoline, nullptr, &gctx})
+            .ok());
     ASSERT_TRUE(exec.post(aeolus::work_item{second_cb, nullptr, &second_ran}).ok());
 
     auto pr = exec.poll(aeolus::execution_policy::unbounded());

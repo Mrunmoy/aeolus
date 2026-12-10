@@ -49,10 +49,10 @@ TEST(ElysiumBoundary, ContextValidationAndIncrementalKernelExecution)
     aeolus::elysium::host_hooks bad_kernel_hooks{};
     bad_kernel_hooks.context_kind = aeolus::elysium::execution_context::privileged_kernel;
     bad_kernel_hooks.sync = aeolus::null_sync_ops();
-    EXPECT_EQ(aeolus::elysium::integration_boundary::make_executor_config(bad_kernel_hooks, 4U, 4U,
-                                                                          4U)
-                  .error(),
-              aeolus::status::unsupported);
+    EXPECT_EQ(
+        aeolus::elysium::integration_boundary::make_executor_config(bad_kernel_hooks, 4U, 4U, 4U)
+            .error(),
+        aeolus::status::unsupported);
 
     // Valid kernel context: incremental direct + deferred execution without blocking run().
     aeolus::elysium::host_hooks kernel_hooks{};
