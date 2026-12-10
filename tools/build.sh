@@ -179,7 +179,7 @@ cmd_consume() {
     cmake -S examples/consume_package -B build/consume-host -G Ninja \
         -DCMAKE_PREFIX_PATH="${ROOT_DIR}/install/host"
     cmake --build build/consume-host
-    ./build/consume-host/aeolus_consume_example
+    ./build/consume-host/aeolus_consume_package
 
     echo "=== Installed-Package Consumer Verification (ARM Cortex-M4) ==="
     run_in_nix_if_needed arm arm-none-eabi-g++ bash -c "
