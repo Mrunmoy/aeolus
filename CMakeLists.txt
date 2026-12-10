@@ -31,6 +31,7 @@ option(AEOLUS_BUILD_BAREMETAL "Build bare-metal platform adapters" ON)
 option(AEOLUS_BUILD_FREERTOS "Build FreeRTOS adapter" OFF)
 option(AEOLUS_BUILD_THREADX "Build ThreadX adapter" OFF)
 option(AEOLUS_BUILD_ELYSIUM "Build Elysium integration boundary contract" ON)
+option(AEOLUS_BUILD_QEMU_FIRMWARE "Build bare-metal Cortex-M QEMU firmware" OFF)
 
 if(CMAKE_CROSSCOMPILING AND CMAKE_SYSTEM_NAME STREQUAL "Generic")
     set(AEOLUS_BUILD_HOSTED OFF CACHE BOOL "" FORCE)
@@ -93,6 +94,10 @@ endif()
 
 if(AEOLUS_BUILD_EXAMPLES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/examples/CMakeLists.txt")
     add_subdirectory(examples)
+endif()
+
+if(AEOLUS_BUILD_QEMU_FIRMWARE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/examples/baremetal_qemu_cortex_m/CMakeLists.txt")
+    add_subdirectory(examples/baremetal_qemu_cortex_m)
 endif()
 
 if(AEOLUS_BUILD_BENCHMARKS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/CMakeLists.txt")

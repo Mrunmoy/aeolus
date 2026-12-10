@@ -666,7 +666,6 @@ TEST(ExecutorCore, ConcurrentProducersAndExactTerminalOutcomes)
     ASSERT_EQ(exec.init(cfg, storage), aeolus::status::ok);
 
     std::atomic<std::uint64_t> executed{0U};
-    std::atomic<std::uint64_t> cancelled{0U};
     std::atomic<std::uint64_t> source_hits{0U};
 
     auto s_cb = [](aeolus::source_id, aeolus::event_mask, void* ctx) noexcept

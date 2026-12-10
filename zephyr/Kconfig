@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Mrunmoy <mrunmoy@gmail.com>
+
+config AEOLUS
+    bool "Aeolus Portable Event Execution Engine"
+    default n
+    depends on CPP
+    help
+      Enable the Aeolus C++20 portable event execution engine and Zephyr adapter.
