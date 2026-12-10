@@ -156,6 +156,7 @@ cmd_emulate() {
             build/arm-qemu-m3/src/core/libaeolus_core.a
         timeout 15s qemu-system-arm \
             -M mps2-an385 -nographic -monitor none \
+            -icount shift=3 \
             -semihosting-config enable=on,target=native \
             -kernel build/arm-qemu-m3/examples/baremetal_qemu_cortex_m/aeolus_qemu_cortex_m.elf
     '
