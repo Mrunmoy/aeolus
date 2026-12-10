@@ -155,10 +155,11 @@ cmd_emulate() {
         python3 tools/check_no_alloc.py --nm arm-none-eabi-nm --forbid-libatomic \
             build/arm-qemu-m3/src/core/libaeolus_core.a
         timeout 15s qemu-system-arm \
-            -M mps2-an385 -nographic -monitor none \
+            -M mps2-an385 -nographic -monitor none -serial none \
             -icount shift=3 \
             -semihosting-config enable=on,target=native \
-            -kernel build/arm-qemu-m3/examples/baremetal_qemu_cortex_m/aeolus_qemu_cortex_m.elf
+            -kernel build/arm-qemu-m3/examples/baremetal_qemu_cortex_m/aeolus_qemu_cortex_m.elf \
+            < /dev/null
     '
 }
 

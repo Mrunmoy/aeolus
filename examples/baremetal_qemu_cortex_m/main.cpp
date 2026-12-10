@@ -76,6 +76,8 @@ void on_timer(const aeolus::timer_event&, void*) noexcept
     g_timer_hits = g_timer_hits + 1U;
     if ((g_timer_hits >= 4U) && (g_exec_ptr != nullptr))
     {
+        // Quiesce the periodic SysTick source before requesting drain-stop.
+        mmio_write32(k_systick_csr, 0U);
         [[maybe_unused]] const auto st = g_exec_ptr->stop();
     }
 }

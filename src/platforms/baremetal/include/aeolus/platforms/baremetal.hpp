@@ -30,7 +30,8 @@ inline void cortex_m_exit_critical(void* /*ctx*/, std::uintptr_t saved_state) no
 inline status cortex_m_wfi_wait(void* /*ctx*/, timestamp_ns /*deadline_ns*/,
                                 bool /*has_deadline*/) noexcept
 {
-    __asm__ volatile("dsb\n\twfi" : : : "memory");
+    // Pair WFE with SEV so an ISR firing after critical-section exit latches the Event Register.
+    __asm__ volatile("dsb\n\twfe" : : : "memory");
     return status::ok;
 }
 
@@ -70,7 +71,8 @@ inline void cortex_a_exit_critical(void* /*ctx*/, std::uintptr_t saved_state) no
 inline status cortex_a_wfi_wait(void* /*ctx*/, timestamp_ns /*deadline_ns*/,
                                 bool /*has_deadline*/) noexcept
 {
-    __asm__ volatile("dsb\n\twfi" : : : "memory");
+    // Pair WFE with SEV so an IRQ firing after critical-section exit latches the Event Register.
+    __asm__ volatile("dsb\n\twfe" : : : "memory");
     return status::ok;
 }
 
