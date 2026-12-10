@@ -85,6 +85,6 @@ int main()
     }
 
     std::printf("consume_package: PASS (version=%s, cpp_ran=%u)\n", aeolus_version_string(),
-                cpp_ran);
+                static_cast<unsigned>(cpp_ran));
     return 0;
 }
