@@ -25,7 +25,13 @@ std::atomic<std::uint64_t> g_alloc_count{0U};
 } // namespace
 
 #if !defined(__SANITIZE_ADDRESS__) && !defined(__SANITIZE_THREAD__)
-void* operator new(std::size_t size)
+#if defined(__GNUC__) && !defined(__clang__)
+#define AEOLUS_TEST_NOINLINE __attribute__((noinline))
+#else
+#define AEOLUS_TEST_NOINLINE
+#endif
+
+AEOLUS_TEST_NOINLINE void* operator new(std::size_t size)
 {
     if (g_track_allocs.load(std::memory_order_relaxed))
     {
@@ -39,12 +45,12 @@ void* operator new(std::size_t size)
     return ptr;
 }
 
-void operator delete(void* ptr) noexcept
+AEOLUS_TEST_NOINLINE void operator delete(void* ptr) noexcept
 {
     std::free(ptr);
 }
 
-void operator delete(void* ptr, std::size_t /*size*/) noexcept
+AEOLUS_TEST_NOINLINE void operator delete(void* ptr, std::size_t /*size*/) noexcept
 {
     std::free(ptr);
 }
