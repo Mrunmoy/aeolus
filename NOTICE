@@ -1,0 +1,29 @@
+Aeolus — Portable Event Execution Engine
+Copyright (c) 2026 Mrunmoy <mrunmoy@gmail.com>
+
+This project is licensed under the MIT License (see LICENSE).
+
+Third-Party Dependencies (Not Vendored)
+---------------------------------------
+The Aeolus library core has zero mandatory third-party dependencies.
+
+Optional test, emulation, and RTOS integration workflows may fetch or link
+against the following external projects outside this repository:
+
+1. GoogleTest (BSD-3-Clause)
+   Used for host unit and integration tests when AEOLUS_BUILD_TESTS=ON.
+   https://github.com/google/googletest
+
+2. FreeRTOS-Kernel (MIT)
+   Used only for optional FreeRTOS adapter runtime verification via the POSIX
+   simulation port or an integrator-supplied freertos_kernel target.
+   https://github.com/FreeRTOS/FreeRTOS-Kernel
+
+3. Eclipse ThreadX (MIT)
+   Used only for optional ThreadX adapter runtime verification via the Linux
+   simulation port or an integrator-supplied threadx target.
+   https://github.com/eclipse-threadx/threadx
+
+4. Zephyr RTOS (Apache-2.0)
+   Used only when Aeolus is consumed as an out-of-tree Zephyr module.
+   https://github.com/zephyrproject-rtos/zephyr

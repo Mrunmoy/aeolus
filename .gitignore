@@ -1,0 +1,31 @@
+# Build and staging directories
+build/
+build-*/
+dist/
+install/
+out/
+.cache/
+references/
+rtos-src/
+
+# Endurance and local benchmark artifacts
+endurance-runs/
+*.gcda
+*.gcno
+*.gcov
+*.profraw
+*.profdata
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+compile_commands.json
+
+# Python cache
+__pycache__/
+*.pyc
+.pytest_cache/

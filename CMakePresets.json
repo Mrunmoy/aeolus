@@ -1,0 +1,198 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 20,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "AEOLUS_WERROR": "ON"
+      }
+    },
+    {
+      "name": "host-debug",
+      "inherits": "base",
+      "binaryDir": "${sourceDir}/build/host-debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "AEOLUS_BUILD_TESTS": "ON",
+        "AEOLUS_BUILD_EXAMPLES": "ON",
+        "AEOLUS_BUILD_BENCHMARKS": "ON"
+      }
+    },
+    {
+      "name": "host-release",
+      "inherits": "base",
+      "binaryDir": "${sourceDir}/build/host-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "AEOLUS_BUILD_TESTS": "ON",
+        "AEOLUS_BUILD_EXAMPLES": "ON",
+        "AEOLUS_BUILD_BENCHMARKS": "ON"
+      }
+    },
+    {
+      "name": "host-minsizerel",
+      "inherits": "base",
+      "binaryDir": "${sourceDir}/build/host-minsizerel",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "MinSizeRel",
+        "AEOLUS_BUILD_TESTS": "ON",
+        "AEOLUS_BUILD_EXAMPLES": "ON",
+        "AEOLUS_BUILD_BENCHMARKS": "OFF"
+      }
+    },
+    {
+      "name": "host-sanitizers",
+      "inherits": "base",
+      "binaryDir": "${sourceDir}/build/host-sanitizers",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "AEOLUS_ENABLE_ASAN_UBSAN": "ON",
+        "AEOLUS_BUILD_TESTS": "ON",
+        "AEOLUS_BUILD_EXAMPLES": "ON"
+      }
+    },
+    {
+      "name": "host-tsan",
+      "inherits": "base",
+      "binaryDir": "${sourceDir}/build/host-tsan",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "AEOLUS_ENABLE_TSAN": "ON",
+        "AEOLUS_BUILD_TESTS": "ON",
+        "AEOLUS_BUILD_EXAMPLES": "OFF"
+      }
+    },
+    {
+      "name": "host-clang",
+      "inherits": "base",
+      "binaryDir": "${sourceDir}/build/host-clang",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "AEOLUS_BUILD_TESTS": "ON",
+        "AEOLUS_BUILD_EXAMPLES": "ON"
+      }
+    },
+    {
+      "name": "arm-cortex-m0plus",
+      "inherits": "base",
+      "binaryDir": "${sourceDir}/build/arm-cortex-m0plus",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/arm-none-eabi.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "MinSizeRel",
+        "AEOLUS_ARM_CPU": "cortex-m0plus",
+        "AEOLUS_BUILD_TESTS": "OFF",
+        "AEOLUS_BUILD_EXAMPLES": "OFF",
+        "AEOLUS_BUILD_HOSTED": "OFF",
+        "AEOLUS_BUILD_BAREMETAL": "ON"
+      }
+    },
+    {
+      "name": "arm-cortex-m4",
+      "inherits": "base",
+      "binaryDir": "${sourceDir}/build/arm-cortex-m4",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/arm-none-eabi.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "MinSizeRel",
+        "AEOLUS_ARM_CPU": "cortex-m4",
+        "AEOLUS_BUILD_TESTS": "OFF",
+        "AEOLUS_BUILD_EXAMPLES": "OFF",
+        "AEOLUS_BUILD_HOSTED": "OFF",
+        "AEOLUS_BUILD_BAREMETAL": "ON"
+      }
+    },
+    {
+      "name": "arm-cortex-m7",
+      "inherits": "base",
+      "binaryDir": "${sourceDir}/build/arm-cortex-m7",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/arm-none-eabi.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "MinSizeRel",
+        "AEOLUS_ARM_CPU": "cortex-m7",
+        "AEOLUS_BUILD_TESTS": "OFF",
+        "AEOLUS_BUILD_EXAMPLES": "OFF",
+        "AEOLUS_BUILD_HOSTED": "OFF",
+        "AEOLUS_BUILD_BAREMETAL": "ON"
+      }
+    },
+    {
+      "name": "arm-cortex-a9",
+      "inherits": "base",
+      "binaryDir": "${sourceDir}/build/arm-cortex-a9",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/arm-none-eabi.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "MinSizeRel",
+        "AEOLUS_ARM_CPU": "cortex-a9",
+        "AEOLUS_BUILD_TESTS": "OFF",
+        "AEOLUS_BUILD_EXAMPLES": "OFF",
+        "AEOLUS_BUILD_HOSTED": "OFF",
+        "AEOLUS_BUILD_BAREMETAL": "ON"
+      }
+    },
+    {
+      "name": "aarch64-linux",
+      "inherits": "base",
+      "binaryDir": "${sourceDir}/build/aarch64-linux",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/aarch64-linux-gnu.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "AEOLUS_BUILD_TESTS": "ON",
+        "AEOLUS_BUILD_EXAMPLES": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "host-debug", "configurePreset": "host-debug" },
+    { "name": "host-release", "configurePreset": "host-release" },
+    { "name": "host-minsizerel", "configurePreset": "host-minsizerel" },
+    { "name": "host-sanitizers", "configurePreset": "host-sanitizers" },
+    { "name": "host-tsan", "configurePreset": "host-tsan" },
+    { "name": "host-clang", "configurePreset": "host-clang" },
+    { "name": "arm-cortex-m0plus", "configurePreset": "arm-cortex-m0plus" },
+    { "name": "arm-cortex-m4", "configurePreset": "arm-cortex-m4" },
+    { "name": "arm-cortex-m7", "configurePreset": "arm-cortex-m7" },
+    { "name": "arm-cortex-a9", "configurePreset": "arm-cortex-a9" },
+    { "name": "aarch64-linux", "configurePreset": "aarch64-linux" }
+  ],
+  "testPresets": [
+    {
+      "name": "host-debug",
+      "configurePreset": "host-debug",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "host-release",
+      "configurePreset": "host-release",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "host-sanitizers",
+      "configurePreset": "host-sanitizers",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "host-tsan",
+      "configurePreset": "host-tsan",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "host-clang",
+      "configurePreset": "host-clang",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "aarch64-linux",
+      "configurePreset": "aarch64-linux",
+      "output": { "outputOnFailure": true }
+    }
+  ]
+}
