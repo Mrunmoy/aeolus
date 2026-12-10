@@ -108,7 +108,7 @@ private:
         }
     }
 
-    struct k_sem m_sem{};
+    struct k_sem m_sem = {};
     bool m_initialized = false;
 };
 

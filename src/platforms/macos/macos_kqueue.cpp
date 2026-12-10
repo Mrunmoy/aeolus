@@ -21,7 +21,7 @@ constexpr int k_max_kevent_batch = 32;
 
 timestamp_ns monotonic_now_ns(void* /*ctx*/) noexcept
 {
-    struct timespec ts{};
+    struct timespec ts = {};
     if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0)
     {
         return 0U;
@@ -71,7 +71,7 @@ status kqueue_reactor::init(executor& exec, fd_watch_slot* slots,
         return status::platform_error;
     }
 
-    struct kevent kev{};
+    struct kevent kev = {};
     EV_SET(&kev, k_wakeup_ident, EVFILT_USER, EV_ADD | EV_CLEAR, 0, 0, nullptr);
     if (kevent(kq, &kev, 1, nullptr, 0, nullptr) != 0)
     {
@@ -153,7 +153,7 @@ result<fd_watch_id> kqueue_reactor::watch_fd(int fd, event_mask interest, source
                 return src_res.error();
             }
 
-            struct kevent changes[2]{};
+            struct kevent changes[2] = {};
             int nchanges = 0;
             void* udata = pack_udata(i, m_slots[i].generation);
             if ((interest & events::k_readable) != 0U)
@@ -202,7 +202,7 @@ status kqueue_reactor::unwatch_fd(fd_watch_id id) noexcept
         return status::stale_handle;
     }
 
-    struct kevent changes[2]{};
+    struct kevent changes[2] = {};
     int nchanges = 0;
     if ((slot.interest & events::k_readable) != 0U)
     {
@@ -232,7 +232,7 @@ status kqueue_reactor::wait_until_bridge(void* ctx, timestamp_ns deadline_ns,
                                          bool has_deadline) noexcept
 {
     auto* self = static_cast<kqueue_reactor*>(ctx);
-    struct timespec ts{};
+    struct timespec ts = {};
     const struct timespec* ts_ptr = nullptr;
     if (has_deadline)
     {
@@ -246,7 +246,7 @@ status kqueue_reactor::wait_until_bridge(void* ctx, timestamp_ns deadline_ns,
         ts_ptr = &ts;
     }
 
-    struct kevent batch[k_max_kevent_batch]{};
+    struct kevent batch[k_max_kevent_batch] = {};
     int n = 0;
     do
     {
@@ -310,7 +310,7 @@ void kqueue_reactor::wake_bridge(void* ctx) noexcept
     auto* self = static_cast<kqueue_reactor*>(ctx);
     if (self->m_kq_fd >= 0)
     {
-        struct kevent kev{};
+        struct kevent kev = {};
         EV_SET(&kev, k_wakeup_ident, EVFILT_USER, 0, NOTE_TRIGGER, 0, nullptr);
         kevent(self->m_kq_fd, &kev, 1, nullptr, 0, nullptr);
     }

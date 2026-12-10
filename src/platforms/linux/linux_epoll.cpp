@@ -22,7 +22,7 @@ constexpr int k_max_epoll_batch = 32;
 
 timestamp_ns clock_monotonic_now_ns(void* /*ctx*/) noexcept
 {
-    struct timespec ts{};
+    struct timespec ts = {};
     if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0)
     {
         return 0U;
@@ -112,7 +112,7 @@ status epoll_reactor::init(executor& exec, fd_watch_slot* slots, std::uint32_t m
         return status::platform_error;
     }
 
-    struct epoll_event ev{};
+    struct epoll_event ev = {};
     ev.events = EPOLLIN;
     ev.data.u64 = k_wakeup_token;
     if (epoll_ctl(epfd, EPOLL_CTL_ADD, evfd, &ev) != 0)
@@ -215,7 +215,7 @@ result<fd_watch_id> epoll_reactor::watch_fd(int fd, event_mask interest, source_
                 return src_res.error();
             }
 
-            struct epoll_event ev{};
+            struct epoll_event ev = {};
             ev.events = to_epoll_events(interest);
             ev.data.u64 = pack_token(i, m_slots[i].generation);
             if (epoll_ctl(m_epoll_fd, EPOLL_CTL_ADD, fd, &ev) != 0)
@@ -258,7 +258,7 @@ status epoll_reactor::modify_fd(fd_watch_id id, event_mask interest) noexcept
         return status::stale_handle;
     }
 
-    struct epoll_event ev{};
+    struct epoll_event ev = {};
     ev.events = to_epoll_events(interest);
     ev.data.u64 = pack_token(id.index, slot.generation);
     if (epoll_ctl(m_epoll_fd, EPOLL_CTL_MOD, slot.fd, &ev) != 0)
@@ -370,7 +370,7 @@ status epoll_reactor::wait_internal(int timeout_ms) noexcept
         return status::not_initialized;
     }
 
-    struct epoll_event batch[k_max_epoll_batch]{};
+    struct epoll_event batch[k_max_epoll_batch] = {};
     int nfds = 0;
     do
     {

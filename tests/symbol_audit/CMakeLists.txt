@@ -9,7 +9,7 @@ aeolus_apply_freestanding_flags(aeolus_header_probe)
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
-if(NOT AEOLUS_ENABLE_ASAN_UBSAN AND NOT AEOLUS_ENABLE_TSAN)
+if(CMAKE_NM AND NOT AEOLUS_ENABLE_ASAN_UBSAN AND NOT AEOLUS_ENABLE_TSAN)
     add_test(
         NAME aeolus_symbol_audit
         COMMAND ${Python3_EXECUTABLE}

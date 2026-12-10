@@ -355,7 +355,7 @@ void bench_linux_epoll_vs_raw()
 
     // 2. Raw epoll_wait baseline on the same pipe.
     const int ep = epoll_create1(EPOLL_CLOEXEC);
-    struct epoll_event ev{};
+    struct epoll_event ev = {};
     ev.events = EPOLLIN;
     ev.data.fd = p[0];
     epoll_ctl(ep, EPOLL_CTL_ADD, p[0], &ev);
@@ -366,7 +366,7 @@ void bench_linux_epoll_vs_raw()
     {
         const std::uint64_t t0 = now_ns();
         [[maybe_unused]] const ssize_t wn = write(p[1], &byte, 1);
-        struct epoll_event out{};
+        struct epoll_event out = {};
         const int n = epoll_wait(ep, &out, 1, 100);
         if (n > 0)
         {
