@@ -2,8 +2,6 @@
   <img src="assets/banner.png" alt="Aeolus — Portable Event Execution Engine" width="820">
 </p>
 
-<h1 align="center">Aeolus — Portable Event Execution Engine</h1>
-
 <p align="center">
   <a href="https://github.com/Mrunmoy/aeolus/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-GitHub%20Actions-blue" alt="CI"></a>
   <img src="https://img.shields.io/badge/C%2B%2B-20-blue" alt="C++20">

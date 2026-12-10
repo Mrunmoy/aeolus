@@ -35,4 +35,8 @@
 5. **ARM newlib `printf` portability**: Cast `uint32_t` to `unsigned` for `%u` in `examples/consume_package/main.cpp`.
 
 ### Endurance Qualification (Four Independent Continuous 8-Hour Campaigns)
-- Launching four independent 28,800-second (8-hour) continuous campaigns pinned to the final release-candidate commit SHA (`daq`, `concurrent`, `timers`, `desktop-io`), running with `nice -n 10` so existing Clio endurance workloads remain undisturbed.
+All four independent 28,800-second campaigns executed continuously on commit-pinned binary `aeolus_endurance-ded10e88c13e` (SHA-256 `e9e958a2de679e0fe39a2c30dd92099587416ed11c576142cfed3570d104cb21`) with `integrity_errors=0`, exact terminal accounting, and flat RSS:
+- **`daq`** (`2026-12-10T02:50:13Z`–`10:50:13Z`, 28,800 s): 28,800,169 DMA frames acquired, 2,880 2.5 s async storage stalls survived, 2,880,016 accepted = 2,880,016 executed, 33,925,345 notifications dispatched (634,857 coalesced), 1,439,996 timers fired (12 missed), RSS 3,772→3,788 KB peak -> **PASS**.
+- **`concurrent`** (`2026-12-10T02:50:14Z`–`10:50:14Z`, 28,800 s): 316,039,093 accepted = 271,166,262 executed + 44,872,831 cancelled + 0 pending (4,977 rejected), 273,516,243 notifications dispatched (42,527,827 coalesced), 407,171,685 wakeups elided, RSS 3,744→3,780 KB peak -> **PASS**.
+- **`timers`** (`2026-12-10T02:50:14Z`–`10:50:14Z`, 28,800 s): 25,624,727 timers fired (2,145 missed), 26,478,205 one-shot timers registered, 8,826,848 cancelled, RSS 3,744→3,764 KB peak -> **PASS**.
+- **`desktop-io`** (`2026-12-10T02:50:15Z`–`10:50:15Z`, 28,800 s): 422,720,944 bytes transferred, 26,264,541 epoll notifications dispatched, 1,056,802 fd churn/reuse cycles, RSS 3,736→3,752 KB peak -> **PASS**.
