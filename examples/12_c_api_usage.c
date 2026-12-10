@@ -80,9 +80,9 @@ int main(void)
     const size_t req_align = aeolus_storage_align(&cfg);
     CHECK_EXPR(req_bytes > 0U);
     CHECK_EXPR(req_bytes <= 4096U);
-    CHECK_EXPR(req_align <= alignof(max_align_t));
+    CHECK_EXPR(req_align <= sizeof(uint64_t));
 
-    alignas(max_align_t) unsigned char backing[4096];
+    uint64_t backing[512];
     aeolus_executor_t exec;
     CHECK_EXPR(aeolus_executor_init(&exec, &cfg, backing, sizeof(backing)) == AEOLUS_OK);
 

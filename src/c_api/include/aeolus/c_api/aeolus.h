@@ -160,7 +160,7 @@ extern "C"
     /* Opaque caller-owned executor instance (zero heap allocation). */
     typedef struct aeolus_executor
     {
-        max_align_t opaque_storage[48];
+        uint64_t opaque_storage[96];
     } aeolus_executor_t;
 
     const char* aeolus_version_string(void);

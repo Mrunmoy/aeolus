@@ -138,7 +138,8 @@ cmd_trigger() {
     gh workflow run release.yml \
         --repo Mrunmoy/aeolus \
         -f "version=${ver}" \
-        -f "release_sha=${sha}"
+        -f "release_sha=${sha}" \
+        -f "publish_authorized=true"
 }
 
 ACTION="${1:-help}"

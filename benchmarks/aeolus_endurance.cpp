@@ -575,7 +575,7 @@ campaign_outcome run_campaign_timers(const campaign_config& cfg)
 // -----------------------------------------------------------------------------
 // Campaign 4: Desktop I/O (Linux epoll), lifecycle, and resource recovery
 // -----------------------------------------------------------------------------
-campaign_outcome run_campaign_desktop_io(const campaign_config& cfg)
+campaign_outcome run_campaign_desktop_io([[maybe_unused]] const campaign_config& cfg)
 {
     campaign_outcome out{};
     out.start_rss_kb = read_rss_kb();

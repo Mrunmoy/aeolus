@@ -84,7 +84,7 @@ int main(void)
     AEOLUS_CHECK(req_bytes > 0U);
     AEOLUS_CHECK(req_bytes <= 4096U);
 
-    alignas(max_align_t) unsigned char backing[4096];
+    uint64_t backing[512];
     aeolus_executor_t exec;
 
     AEOLUS_CHECK(aeolus_executor_init(&exec, &cfg, backing, sizeof(backing)) == AEOLUS_OK);
