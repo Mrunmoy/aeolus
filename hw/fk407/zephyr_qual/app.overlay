@@ -1,0 +1,25 @@
+/* SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Mrunmoy <mrunmoy@gmail.com>
+ *
+ * FK407 (STM32F407ZGT6) devicetree overlay on top of stm32f4_disco:
+ * routes console UART to USART1 (PA9 TX / PA10 RX, 115200 8N1) connected to
+ * Raspberry Pi Debugprobe Zero (serial 0552).
+ */
+
+/ {
+    chosen {
+        zephyr,console = &usart1;
+        zephyr,shell-uart = &usart1;
+    };
+};
+
+&usart2 {
+    status = "disabled";
+};
+
+&usart1 {
+    pinctrl-0 = <&usart1_tx_pa9 &usart1_rx_pa10>;
+    pinctrl-names = "default";
+    current-speed = <115200>;
+    status = "okay";
+};
