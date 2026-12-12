@@ -180,6 +180,9 @@ cmd_consume() {
         -DCMAKE_PREFIX_PATH="${ROOT_DIR}/install/host"
     cmake --build build/consume-host
     ./build/consume-host/aeolus_consume_package
+    if [[ -x build/consume-host/aeolus_consume_linux_epoll ]]; then
+        ./build/consume-host/aeolus_consume_linux_epoll
+    fi
 
     echo "=== Installed-Package Consumer Verification (ARM Cortex-M4) ==="
     run_in_nix_if_needed arm arm-none-eabi-g++ bash -c "

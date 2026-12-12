@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://github.com/Mrunmoy/aeolus/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-GitHub%20Actions-blue" alt="CI"></a>
   <img src="https://img.shields.io/badge/C%2B%2B-20-blue" alt="C++20">
-  <img src="https://img.shields.io/badge/version-0.1.1-informational" alt="Version 0.1.1">
+  <img src="https://img.shields.io/badge/version-0.1.2-informational" alt="Version 0.1.2">
   <img src="https://img.shields.io/badge/core%20heap%20alloc-0%20bytes-brightgreen" alt="Zero Heap Allocation">
   <img src="https://img.shields.io/badge/sanitizers-ASan%20%7C%20UBSan%20%7C%20TSan-brightgreen" alt="Sanitizers">
   <img src="https://img.shields.io/badge/STM32F407-physical%20silicon%20PASS-brightgreen" alt="STM32F407 Physical Silicon">

@@ -4,7 +4,7 @@
 cmake_minimum_required(VERSION 3.20)
 
 project(aeolus_consume_package
-    VERSION 0.1.0
+    VERSION 0.1.2
     LANGUAGES C CXX
 )
 
@@ -28,6 +28,27 @@ if(MSVC)
     target_compile_options(aeolus_consume_package PRIVATE /W4 /WX)
 else()
     target_compile_options(aeolus_consume_package PRIVATE
+        -Wall
+        -Wextra
+        -Wpedantic
+        -Wconversion
+        -Wsign-conversion
+        -Wshadow
+        -Werror
+    )
+endif()
+
+if(TARGET aeolus::linux AND TARGET aeolus::hosted)
+    add_executable(aeolus_consume_linux_epoll
+        linux_epoll_consumer.cpp
+    )
+    # Intentionally do NOT link libatomic manually: aeolus::linux must propagate it when needed.
+    target_link_libraries(aeolus_consume_linux_epoll
+        PRIVATE
+            aeolus::linux
+            aeolus::hosted
+    )
+    target_compile_options(aeolus_consume_linux_epoll PRIVATE
         -Wall
         -Wextra
         -Wpedantic
