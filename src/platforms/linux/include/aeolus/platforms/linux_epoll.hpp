@@ -8,6 +8,7 @@
 #include "aeolus/core/status.hpp"
 #include "aeolus/core/types.hpp"
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
@@ -101,19 +102,45 @@ public:
     /// coalesced notifications on the bound `aeolus::executor`.
     [[nodiscard]] status poll_ready_fds() noexcept;
 
+    /// Native epoll descriptor (-1 when uninitialized).
+    [[nodiscard]] int native_epoll_fd() const noexcept;
+
+    /// Native eventfd wakeup descriptor (-1 when uninitialized).
+    [[nodiscard]] int native_wakeup_fd() const noexcept;
+
+    /// Current health of the eventfd wakeup channel (`status::ok` or `status::platform_error`).
+    /// When a non-transient wakeup error occurs (e.g. EBADF/EIO), subsequent waits immediately
+    /// return `status::platform_error` instead of blocking with a broken wakeup channel.
+    [[nodiscard]] status wake_health() const noexcept;
+
+    /// Last errno recorded on a genuine wakeup channel failure (0 if healthy).
+    [[nodiscard]] int last_wake_errno() const noexcept;
+
+    /// Total genuine wakeup channel errors observed since `init()`.
+    [[nodiscard]] std::uint64_t wake_error_count() const noexcept;
+
+    /// Total wakeup writes coalesced via non-blocking eventfd saturation (EAGAIN/EWOULDBLOCK).
+    [[nodiscard]] std::uint64_t wake_coalesced_count() const noexcept;
+
 private:
     static status wait_until_bridge(void* ctx, timestamp_ns deadline_ns,
                                     bool has_deadline) noexcept;
     static void wake_bridge(void* ctx) noexcept;
 
-    status wait_internal(int timeout_ms) noexcept;
-    void drain_eventfd() noexcept;
+    status wait_until_internal(timestamp_ns deadline_ns, bool has_deadline,
+                               bool nonblocking) noexcept;
+    status drain_eventfd() noexcept;
+    void record_wake_error(int err) noexcept;
 
     executor* m_exec = nullptr;
     fd_watch_slot* m_slots = nullptr;
     std::uint32_t m_max_watches = 0U;
     int m_epoll_fd = -1;
-    int m_event_fd = -1;
+    std::atomic<int> m_event_fd{-1};
+    std::atomic<bool> m_wake_failed{false};
+    std::atomic<int> m_last_wake_errno{0};
+    std::atomic<std::uint64_t> m_wake_error_count{0U};
+    std::atomic<std::uint64_t> m_wake_coalesced_count{0U};
     mutable std::mutex m_mutex;
     bool m_initialized = false;
 };

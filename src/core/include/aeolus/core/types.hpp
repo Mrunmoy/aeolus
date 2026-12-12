@@ -13,8 +13,8 @@ namespace aeolus
 
 inline constexpr std::uint32_t k_version_major = 0;
 inline constexpr std::uint32_t k_version_minor = 1;
-inline constexpr std::uint32_t k_version_patch = 0;
-inline constexpr const char* k_version_string = "0.1.0";
+inline constexpr std::uint32_t k_version_patch = 1;
+inline constexpr const char* k_version_string = "0.1.1";
 
 using timestamp_ns = std::uint64_t;
 using duration_ns = std::uint64_t;
