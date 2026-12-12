@@ -15,7 +15,10 @@
 #include "aeolus/platforms/linux_epoll.hpp"
 
 #include <fcntl.h>
+#include <pthread.h>
 #include <unistd.h>
+
+#include <signal.h>
 #endif
 
 #include <atomic>
@@ -747,6 +750,269 @@ campaign_outcome run_campaign_desktop_io([[maybe_unused]] const campaign_config&
 #endif
 }
 
+// -----------------------------------------------------------------------------
+// Campaign 5: Targeted Linux epoll signal interruption, deadlines, bursts & wakeup accounting
+// -----------------------------------------------------------------------------
+#if defined(__linux__)
+std::atomic<std::uint64_t> g_endurance_sigusr1_count{0U};
+
+void endurance_sigusr1_handler(int /*signo*/) noexcept
+{
+    g_endurance_sigusr1_count.fetch_add(1U, std::memory_order_relaxed);
+}
+#endif
+
+campaign_outcome run_campaign_linux_epoll_signal(const campaign_config& cfg)
+{
+    campaign_outcome out{};
+    out.start_rss_kb = read_rss_kb();
+    out.peak_rss_kb = out.start_rss_kb;
+    out.custom_label_a = "sigusr1_interrupts";
+    out.custom_label_b = "deadline_checks";
+
+#if !defined(__linux__)
+    (void)cfg;
+    out.integrity_errors = 1U;
+    return out;
+#else
+    g_endurance_sigusr1_count.store(0U, std::memory_order_release);
+    struct sigaction sa = {};
+    struct sigaction prev_sa = {};
+    sa.sa_handler = &endurance_sigusr1_handler;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = 0; // Omit SA_RESTART so epoll_wait genuinely observes EINTR.
+    if (sigaction(SIGUSR1, &sa, &prev_sa) != 0)
+    {
+        ++out.integrity_errors;
+        return out;
+    }
+
+    aeolus::static_storage<16U, 256U, 16U> exec_storage{};
+    aeolus::linux_platform::static_epoll_storage<8U> epoll_storage{};
+    aeolus::hosted::mutex_sync sync;
+    aeolus::linux_platform::epoll_reactor reactor;
+    aeolus::executor exec;
+
+    aeolus::executor_config ecfg{};
+    ecfg.max_sources = 16U;
+    ecfg.max_work_items = 256U;
+    ecfg.max_timers = 16U;
+    ecfg.sync = sync.ops();
+    ecfg.clock = aeolus::linux_platform::monotonic_clock_ops();
+    ecfg.wait = reactor.ops();
+
+    if ((exec.init(ecfg, exec_storage) != aeolus::status::ok) ||
+        (reactor.init(exec, epoll_storage) != aeolus::status::ok))
+    {
+        sigaction(SIGUSR1, &prev_sa, nullptr);
+        ++out.integrity_errors;
+        return out;
+    }
+
+    struct signal_ctx
+    {
+        aeolus::executor* exec = nullptr;
+        std::atomic<std::uint64_t> burst_callbacks{0U};
+        std::atomic<std::uint64_t> work_executed{0U};
+        std::atomic<std::uint64_t> work_cancelled{0U};
+        std::atomic<std::uint64_t> deadline_checks{0U};
+        std::atomic<std::uint64_t> deadline_overruns{0U};
+        aeolus::timestamp_ns last_tick_ns = 0U;
+    } sctx{};
+    sctx.exec = &exec;
+    sctx.last_tick_ns = ecfg.clock.now_ns(ecfg.clock.context);
+
+    auto on_burst = [](aeolus::source_id, aeolus::event_mask, void* raw) noexcept
+    {
+        auto* c = static_cast<signal_ctx*>(raw);
+        c->burst_callbacks.fetch_add(1U, std::memory_order_relaxed);
+    };
+    auto burst_src_res = exec.register_source(on_burst, &sctx);
+    if (!burst_src_res.ok())
+    {
+        sigaction(SIGUSR1, &prev_sa, nullptr);
+        ++out.integrity_errors;
+        return out;
+    }
+    const aeolus::source_id burst_src = burst_src_res.value();
+
+    // Periodic 50 ms deadline timer — verifies EINTR never livelocks or stalls absolute deadlines.
+    auto tick_timer = exec.register_relative_timer(
+        50'000'000ULL, 50'000'000ULL, aeolus::timer_policy::periodic_skip,
+        [](const aeolus::timer_event& /*ev*/, void* raw) noexcept
+        {
+            auto* c = static_cast<signal_ctx*>(raw);
+            const aeolus::timestamp_ns now_ns =
+                aeolus::linux_platform::monotonic_clock_ops().now_ns(nullptr);
+            if ((c->last_tick_ns != 0U) && (now_ns > c->last_tick_ns))
+            {
+                const std::uint64_t delta_ns = now_ns - c->last_tick_ns;
+                if (delta_ns > 500'000'000ULL)
+                {
+                    c->deadline_overruns.fetch_add(1U, std::memory_order_relaxed);
+                }
+            }
+            c->last_tick_ns = now_ns;
+            c->deadline_checks.fetch_add(1U, std::memory_order_relaxed);
+        },
+        &sctx);
+    if (!tick_timer.ok())
+    {
+        sigaction(SIGUSR1, &prev_sa, nullptr);
+        ++out.integrity_errors;
+        return out;
+    }
+
+    const pthread_t exec_tid = pthread_self();
+    const auto start_tp = steady_clock::now();
+    const auto end_tp = start_tp + std::chrono::seconds(cfg.seconds);
+    std::atomic<bool> stop_threads{false};
+    std::atomic<std::uint64_t> producer_accepted{0U};
+
+    // Signal interrupter thread: fires SIGUSR1 every 12 ms while executor sleeps in epoll_wait.
+    std::thread sig_thread(
+        [&]()
+        {
+            while (!stop_threads.load(std::memory_order_acquire))
+            {
+                std::this_thread::sleep_for(std::chrono::milliseconds(12));
+                if (!stop_threads.load(std::memory_order_acquire))
+                {
+                    pthread_kill(exec_tid, SIGUSR1);
+                }
+            }
+        });
+
+    // Producer thread: alternates between idle gaps (forcing real epoll_wait sleeps & eventfd
+    // wakeups) and notification + deferred-work + cancellation bursts.
+    std::thread prod_thread(
+        [&]()
+        {
+            std::mt19937_64 rng(cfg.seed ^ 0x516E4A11ULL);
+            auto work_exec = [](aeolus::work_id, void* raw) noexcept
+            {
+                auto* c = static_cast<signal_ctx*>(raw);
+                c->work_executed.fetch_add(1U, std::memory_order_relaxed);
+            };
+            auto work_cancel = [](aeolus::work_id, void* raw) noexcept
+            {
+                auto* c = static_cast<signal_ctx*>(raw);
+                c->work_cancelled.fetch_add(1U, std::memory_order_relaxed);
+            };
+
+            while (!stop_threads.load(std::memory_order_acquire))
+            {
+                // Idle gap so executor transitions into epoll_wait sleep.
+                std::this_thread::sleep_for(std::chrono::milliseconds(8 + (rng() % 20U)));
+                if (stop_threads.load(std::memory_order_acquire))
+                {
+                    break;
+                }
+
+                // Coalescing notification burst (exercises eventfd wakeup coalescing).
+                const std::uint32_t notif_burst = 1U + static_cast<std::uint32_t>(rng() % 16U);
+                for (std::uint32_t i = 0U; i < notif_burst; ++i)
+                {
+                    [[maybe_unused]] const auto nst =
+                        exec.notify(burst_src, aeolus::events::k_ready);
+                }
+
+                // Deferred work burst with occasional cancellations.
+                const std::uint32_t work_burst = 1U + static_cast<std::uint32_t>(rng() % 12U);
+                for (std::uint32_t i = 0U; i < work_burst; ++i)
+                {
+                    const auto wres = exec.post(aeolus::work_item{work_exec, work_cancel, &sctx});
+                    if (wres.ok())
+                    {
+                        producer_accepted.fetch_add(1U, std::memory_order_relaxed);
+                        if ((rng() % 9U) == 0U)
+                        {
+                            [[maybe_unused]] const auto cst = exec.cancel_work(wres.value());
+                        }
+                    }
+                }
+            }
+        });
+
+    auto next_ckpt = start_tp + std::chrono::seconds(cfg.checkpoint_interval);
+    const aeolus::execution_policy pol = aeolus::execution_policy::bounded(32U, 0U);
+
+    while (steady_clock::now() < end_tp)
+    {
+        const auto pr = exec.run_once(pol);
+        if (pr.code != aeolus::status::ok)
+        {
+            ++out.integrity_errors;
+            break;
+        }
+        if ((reactor.wake_health() != aeolus::status::ok) || (reactor.wake_error_count() != 0U))
+        {
+            ++out.integrity_errors;
+            break;
+        }
+
+        const auto now = steady_clock::now();
+        if (now >= next_ckpt)
+        {
+            const auto elapsed_s = static_cast<std::uint64_t>(
+                std::chrono::duration_cast<std::chrono::seconds>(now - start_tp).count());
+            const std::uint64_t rss = read_rss_kb();
+            if (rss > out.peak_rss_kb)
+            {
+                out.peak_rss_kb = rss;
+            }
+            const auto st = exec.stats();
+            if (!check_invariants(st))
+            {
+                ++out.integrity_errors;
+            }
+            write_checkpoint(cfg.campaign, elapsed_s, st, rss, out.integrity_errors);
+            next_ckpt += std::chrono::seconds(cfg.checkpoint_interval);
+        }
+    }
+
+    stop_threads.store(true, std::memory_order_release);
+    prod_thread.join();
+    sig_thread.join();
+
+    // Drain remaining accepted work cleanly.
+    while (exec.poll(pol).operations_executed > 0U)
+    {
+    }
+    [[maybe_unused]] const auto cst = exec.cancel_timer(tick_timer.value());
+    [[maybe_unused]] const auto ust = exec.unregister_source(burst_src);
+
+    out.stats = exec.stats();
+    const std::uint64_t total_terminal = sctx.work_executed.load(std::memory_order_acquire) +
+                                         sctx.work_cancelled.load(std::memory_order_acquire);
+    if (!check_invariants(out.stats) || (out.stats.current_pending_work != 0U) ||
+        (total_terminal != producer_accepted.load(std::memory_order_acquire)) ||
+        (sctx.deadline_overruns.load(std::memory_order_acquire) != 0U) ||
+        (reactor.wake_health() != aeolus::status::ok) || (reactor.wake_error_count() != 0U) ||
+        (g_endurance_sigusr1_count.load(std::memory_order_acquire) == 0U))
+    {
+        ++out.integrity_errors;
+    }
+
+    out.custom_metric_a = g_endurance_sigusr1_count.load(std::memory_order_acquire);
+    out.custom_metric_b = sctx.deadline_checks.load(std::memory_order_acquire);
+    out.elapsed_seconds = static_cast<std::uint64_t>(
+        std::chrono::duration_cast<std::chrono::seconds>(steady_clock::now() - start_tp).count());
+    out.end_rss_kb = read_rss_kb();
+    if (out.end_rss_kb > out.peak_rss_kb)
+    {
+        out.peak_rss_kb = out.end_rss_kb;
+    }
+
+    if ((reactor.deinit() != aeolus::status::ok) || (exec.deinit() != aeolus::status::ok))
+    {
+        ++out.integrity_errors;
+    }
+    sigaction(SIGUSR1, &prev_sa, nullptr);
+    return out;
+#endif
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -831,6 +1097,10 @@ int main(int argc, char** argv)
     else if (cfg.campaign == "desktop-io")
     {
         out = run_campaign_desktop_io(cfg);
+    }
+    else if (cfg.campaign == "linux-epoll-signal")
+    {
+        out = run_campaign_linux_epoll_signal(cfg);
     }
     else
     {

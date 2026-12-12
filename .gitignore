@@ -10,6 +10,7 @@ rtos-src/
 
 # Endurance and local benchmark artifacts
 endurance-runs/
+hw-evidence/
 *.gcda
 *.gcno
 *.gcov

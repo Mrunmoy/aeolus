@@ -65,7 +65,7 @@ static void on_timer(const aeolus_timer_event_t* ev, void* ctx)
 
 int main(void)
 {
-    AEOLUS_CHECK(strcmp(aeolus_version_string(), "0.1.0") == 0);
+    AEOLUS_CHECK(strcmp(aeolus_version_string(), "0.1.1") == 0);
     AEOLUS_CHECK(strcmp(aeolus_status_string(AEOLUS_OK), "ok") == 0);
 
     test_state_t state;

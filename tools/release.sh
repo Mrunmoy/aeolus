@@ -72,6 +72,18 @@ cmd_package() {
         --output "${stage_host}/footprint-linux-x86_64.md" \
         build/host-minsizerel/src/core/libaeolus_core.a \
         build/host-minsizerel/src/c_api/libaeolus_c_api.a
+    python3 tools/generate_provenance.py \
+        --mode package \
+        --repo-root "${ROOT_DIR}" \
+        --version "${ver}" \
+        --commit "${commit_sha}" \
+        --target "linux-x86_64" \
+        --preset "host-minsizerel" \
+        --build-type "MinSizeRel" \
+        --compiler "${CXX:-c++}" \
+        --dir "${ROOT_DIR}/${stage_host}" \
+        --output "${ROOT_DIR}/${stage_host}/PROVENANCE.json"
+    python3 tools/generate_provenance.py --verify "${ROOT_DIR}/${stage_host}/PROVENANCE.json" --dir "${ROOT_DIR}/${stage_host}"
     tar -C "dist/stage-linux-x86_64" -czf "dist/aeolus-${ver}-linux-x86_64.tar.gz" "aeolus-${ver}-linux-x86_64"
     rm -rf "dist/stage-linux-x86_64"
 
@@ -93,6 +105,20 @@ cmd_package() {
                 --output '${ROOT_DIR}/dist/stage-arm-m4/aeolus-${ver}-arm-cortex-m4/footprint-arm-cortex-m4.md' \
                 build/arm-cortex-m4/src/core/libaeolus_core.a \
                 build/arm-cortex-m4/src/c_api/libaeolus_c_api.a
+            python3 tools/generate_provenance.py \
+                --mode package \
+                --repo-root '${ROOT_DIR}' \
+                --version '${ver}' \
+                --commit '${commit_sha}' \
+                --target 'arm-cortex-m4' \
+                --preset 'arm-cortex-m4' \
+                --build-type 'MinSizeRel' \
+                --compiler 'arm-none-eabi-g++' \
+                --dir '${ROOT_DIR}/dist/stage-arm-m4/aeolus-${ver}-arm-cortex-m4' \
+                --output '${ROOT_DIR}/dist/stage-arm-m4/aeolus-${ver}-arm-cortex-m4/PROVENANCE.json'
+            python3 tools/generate_provenance.py \
+                --verify '${ROOT_DIR}/dist/stage-arm-m4/aeolus-${ver}-arm-cortex-m4/PROVENANCE.json' \
+                --dir '${ROOT_DIR}/dist/stage-arm-m4/aeolus-${ver}-arm-cortex-m4'
         "
         if command -v arm-none-eabi-g++ >/dev/null 2>&1; then
             bash -c "${arm_cmd}"
@@ -103,10 +129,22 @@ cmd_package() {
         rm -rf "dist/stage-arm-m4"
     fi
 
-    # 4. Manifest & SHA-256 checksums
+    # 4. Release-level Provenance Manifest & SHA-256 checksums
+    python3 tools/generate_provenance.py \
+        --mode release \
+        --repo-root "${ROOT_DIR}" \
+        --version "${ver}" \
+        --commit "${commit_sha}" \
+        --target "release-bundle" \
+        --preset "host-minsizerel+arm-cortex-m4" \
+        --build-type "MinSizeRel" \
+        --compiler "${CXX:-c++}" \
+        --dir "${ROOT_DIR}/dist" \
+        --output "${ROOT_DIR}/dist/PROVENANCE.json"
+    python3 tools/generate_provenance.py --verify "${ROOT_DIR}/dist/PROVENANCE.json" --dir "${ROOT_DIR}/dist"
     (
         cd dist
-        sha256sum *.tar.gz > SHA256SUMS.txt
+        sha256sum *.tar.gz PROVENANCE.json > SHA256SUMS.txt
         sha256sum -c SHA256SUMS.txt
     )
     echo "=== Packaged release candidate in dist/ ==="
@@ -115,7 +153,7 @@ cmd_package() {
 cmd_check() {
     echo "=== Running release gate unit tests ==="
     python3 -m unittest discover -s tools -p 'test_*.py'
-    echo "=== Packaging and verifying checksums ==="
+    echo "=== Packaging and verifying checksums and provenance ==="
     cmd_package
     local ver
     ver="$(cmake_version)"
@@ -124,6 +162,7 @@ cmd_check() {
         exit 1
     fi
     grep -q "PACKAGE_VERSION \"${ver}\"" build/host-minsizerel/aeolusConfigVersion.cmake
+    python3 tools/generate_provenance.py --verify dist/PROVENANCE.json --dir dist
     echo "=== Release check PASSED for v${ver} ==="
 }
 

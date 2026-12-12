@@ -31,6 +31,26 @@ timestamp_ns clock_monotonic_now_ns(void* /*ctx*/) noexcept
            static_cast<timestamp_ns>(ts.tv_nsec);
 }
 
+int compute_remaining_timeout_ms(timestamp_ns deadline_ns, bool has_deadline) noexcept
+{
+    if (!has_deadline)
+    {
+        return -1;
+    }
+
+    const timestamp_ns now_ns = clock_monotonic_now_ns(nullptr);
+    if (deadline_reached(now_ns, deadline_ns))
+    {
+        return 0;
+    }
+
+    const duration_ns remaining_ns = deadline_ns - now_ns;
+    // Round up to at least 1 ms whenever remaining_ns > 0 to avoid busy polling.
+    const duration_ns ms = (remaining_ns + 999'999ULL) / 1'000'000ULL;
+    constexpr duration_ns k_max_int = static_cast<duration_ns>(std::numeric_limits<int>::max());
+    return static_cast<int>(ms > k_max_int ? k_max_int : ms);
+}
+
 std::uint32_t to_epoll_events(event_mask mask) noexcept
 {
     std::uint32_t ev = EPOLLRDHUP;
@@ -131,7 +151,11 @@ status epoll_reactor::init(executor& exec, fd_watch_slot* slots, std::uint32_t m
     m_slots = slots;
     m_max_watches = max_watches;
     m_epoll_fd = epfd;
-    m_event_fd = evfd;
+    m_event_fd.store(evfd, std::memory_order_release);
+    m_wake_failed.store(false, std::memory_order_release);
+    m_last_wake_errno.store(0, std::memory_order_release);
+    m_wake_error_count.store(0U, std::memory_order_release);
+    m_wake_coalesced_count.store(0U, std::memory_order_release);
     m_initialized = true;
     return status::ok;
 }
@@ -162,10 +186,10 @@ status epoll_reactor::deinit() noexcept
         }
     }
 
-    if (m_event_fd >= 0)
+    const int evfd = m_event_fd.exchange(-1, std::memory_order_acq_rel);
+    if (evfd >= 0)
     {
-        close(m_event_fd);
-        m_event_fd = -1;
+        close(evfd);
     }
     if (m_epoll_fd >= 0)
     {
@@ -176,6 +200,8 @@ status epoll_reactor::deinit() noexcept
     m_exec = nullptr;
     m_slots = nullptr;
     m_max_watches = 0U;
+    m_wake_failed.store(false, std::memory_order_release);
+    m_last_wake_errno.store(0, std::memory_order_release);
     m_initialized = false;
     return status::ok;
 }
@@ -189,6 +215,37 @@ bool epoll_reactor::initialized() const noexcept
 wait_ops epoll_reactor::ops() noexcept
 {
     return wait_ops{&wait_until_bridge, &wake_bridge, nullptr, this};
+}
+
+int epoll_reactor::native_epoll_fd() const noexcept
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    return m_epoll_fd;
+}
+
+int epoll_reactor::native_wakeup_fd() const noexcept
+{
+    return m_event_fd.load(std::memory_order_acquire);
+}
+
+status epoll_reactor::wake_health() const noexcept
+{
+    return m_wake_failed.load(std::memory_order_acquire) ? status::platform_error : status::ok;
+}
+
+int epoll_reactor::last_wake_errno() const noexcept
+{
+    return m_last_wake_errno.load(std::memory_order_acquire);
+}
+
+std::uint64_t epoll_reactor::wake_error_count() const noexcept
+{
+    return m_wake_error_count.load(std::memory_order_acquire);
+}
+
+std::uint64_t epoll_reactor::wake_coalesced_count() const noexcept
+{
+    return m_wake_coalesced_count.load(std::memory_order_acquire);
 }
 
 result<fd_watch_id> epoll_reactor::watch_fd(int fd, event_mask interest, source_callback callback,
@@ -317,68 +374,144 @@ status epoll_reactor::unwatch_fd(fd_watch_id id) noexcept
 
 status epoll_reactor::poll_ready_fds() noexcept
 {
-    return wait_internal(0);
+    return wait_until_internal(0U, false, true);
 }
 
 status epoll_reactor::wait_until_bridge(void* ctx, timestamp_ns deadline_ns,
                                         bool has_deadline) noexcept
 {
     auto* self = static_cast<epoll_reactor*>(ctx);
-    int timeout_ms = -1;
-    if (has_deadline)
-    {
-        const timestamp_ns now_ns = clock_monotonic_now_ns(nullptr);
-        if (deadline_reached(now_ns, deadline_ns))
-        {
-            timeout_ms = 0;
-        }
-        else
-        {
-            const duration_ns remaining_ns = deadline_ns - now_ns;
-            const duration_ns ms = (remaining_ns + 999'999ULL) / 1'000'000ULL;
-            constexpr duration_ns k_max_int =
-                static_cast<duration_ns>(std::numeric_limits<int>::max());
-            timeout_ms = static_cast<int>(ms > k_max_int ? k_max_int : ms);
-        }
-    }
-    return self->wait_internal(timeout_ms);
+    return self->wait_until_internal(deadline_ns, has_deadline, false);
+}
+
+void epoll_reactor::record_wake_error(int err) noexcept
+{
+    m_last_wake_errno.store(err, std::memory_order_release);
+    m_wake_error_count.fetch_add(1U, std::memory_order_relaxed);
+    m_wake_failed.store(true, std::memory_order_release);
 }
 
 void epoll_reactor::wake_bridge(void* ctx) noexcept
 {
     auto* self = static_cast<epoll_reactor*>(ctx);
-    if (self->m_event_fd >= 0)
+    const int evfd = self->m_event_fd.load(std::memory_order_acquire);
+    if (evfd < 0)
     {
-        const std::uint64_t one = 1ULL;
-        const ssize_t written = write(self->m_event_fd, &one, sizeof(one));
-        [[maybe_unused]] const bool ok = (written == static_cast<ssize_t>(sizeof(one)));
+        return;
+    }
+
+    const std::uint64_t one = 1ULL;
+    for (;;)
+    {
+        const ssize_t written = write(evfd, &one, sizeof(one));
+        if (written == static_cast<ssize_t>(sizeof(one)))
+        {
+            return;
+        }
+        if (written < 0)
+        {
+            const int err = errno;
+            if (err == EINTR)
+            {
+                // Signal interrupted write(); retry to avoid losing the wakeup.
+                continue;
+            }
+            if ((err == EAGAIN) || (err == EWOULDBLOCK))
+            {
+                // Non-blocking eventfd counter is saturated at UINT64_MAX - 1:
+                // the descriptor is already maximally readable, so coalescing holds.
+                self->m_wake_coalesced_count.fetch_add(1U, std::memory_order_relaxed);
+                return;
+            }
+            self->record_wake_error(err);
+            return;
+        }
+        // Unexpected short write on an 8-byte eventfd.
+        self->record_wake_error(EIO);
+        return;
     }
 }
 
-void epoll_reactor::drain_eventfd() noexcept
+status epoll_reactor::drain_eventfd() noexcept
 {
-    std::uint64_t val = 0ULL;
-    while (read(m_event_fd, &val, sizeof(val)) == static_cast<ssize_t>(sizeof(val)))
+    const int evfd = m_event_fd.load(std::memory_order_acquire);
+    if (evfd < 0)
     {
+        return status::not_initialized;
+    }
+
+    std::uint64_t val = 0ULL;
+    for (;;)
+    {
+        const ssize_t n = read(evfd, &val, sizeof(val));
+        if (n == static_cast<ssize_t>(sizeof(val)))
+        {
+            continue;
+        }
+        if (n < 0)
+        {
+            const int err = errno;
+            if (err == EINTR)
+            {
+                continue;
+            }
+            if ((err == EAGAIN) || (err == EWOULDBLOCK))
+            {
+                return status::ok;
+            }
+            record_wake_error(err);
+            return status::platform_error;
+        }
+        record_wake_error(EIO);
+        return status::platform_error;
     }
 }
 
-status epoll_reactor::wait_internal(int timeout_ms) noexcept
+status epoll_reactor::wait_until_internal(timestamp_ns deadline_ns, bool has_deadline,
+                                          bool nonblocking) noexcept
 {
     if (!m_initialized || (m_epoll_fd < 0))
     {
         return status::not_initialized;
     }
+    if (m_wake_failed.load(std::memory_order_acquire))
+    {
+        return status::platform_error;
+    }
 
     struct epoll_event batch[k_max_epoll_batch] = {};
     int nfds = 0;
-    do
-    {
-        nfds = epoll_wait(m_epoll_fd, batch, k_max_epoll_batch, timeout_ms);
-    } while ((nfds < 0) && (errno == EINTR));
+    bool first_attempt = true;
 
-    if (nfds < 0)
+    for (;;)
     {
+        if (m_wake_failed.load(std::memory_order_acquire))
+        {
+            return status::platform_error;
+        }
+
+        int timeout_ms = 0;
+        if (!nonblocking)
+        {
+            timeout_ms = compute_remaining_timeout_ms(deadline_ns, has_deadline);
+            if (!first_attempt && has_deadline && (timeout_ms == 0))
+            {
+                // Original absolute deadline expired during EINTR interruption.
+                return status::ok;
+            }
+        }
+        first_attempt = false;
+
+        nfds = epoll_wait(m_epoll_fd, batch, k_max_epoll_batch, timeout_ms);
+        if (nfds >= 0)
+        {
+            break;
+        }
+        if (errno == EINTR)
+        {
+            // Recompute remaining time from the original absolute deadline on next iteration.
+            continue;
+        }
         return status::platform_error;
     }
 
@@ -387,7 +520,11 @@ status epoll_reactor::wait_internal(int timeout_ms) noexcept
         const std::uint64_t token = batch[i].data.u64;
         if (token == k_wakeup_token)
         {
-            drain_eventfd();
+            const status drain_st = drain_eventfd();
+            if (drain_st != status::ok)
+            {
+                return drain_st;
+            }
             continue;
         }
 
