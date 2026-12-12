@@ -30,13 +30,13 @@ void sigusr1_handler(int /*signo*/) noexcept
 
 struct scoped_sigusr1_installer
 {
-    struct sigaction prev{};
+    struct sigaction prev = {};
     bool installed = false;
 
     scoped_sigusr1_installer() noexcept
     {
         g_sigusr1_count.store(0U, std::memory_order_release);
-        struct sigaction sa{};
+        struct sigaction sa = {};
         sa.sa_handler = &sigusr1_handler;
         sigemptyset(&sa.sa_mask);
         sa.sa_flags = 0; // Intentionally omit SA_RESTART so epoll_wait returns EINTR.
@@ -57,7 +57,7 @@ struct scoped_sigusr1_installer
 
 std::uint64_t thread_cpu_time_ns() noexcept
 {
-    struct timespec ts{};
+    struct timespec ts = {};
     if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts) != 0)
     {
         return 0U;

@@ -776,8 +776,8 @@ campaign_outcome run_campaign_linux_epoll_signal(const campaign_config& cfg)
     return out;
 #else
     g_endurance_sigusr1_count.store(0U, std::memory_order_release);
-    struct sigaction sa{};
-    struct sigaction prev_sa{};
+    struct sigaction sa = {};
+    struct sigaction prev_sa = {};
     sa.sa_handler = &endurance_sigusr1_handler;
     sigemptyset(&sa.sa_mask);
     sa.sa_flags = 0; // Omit SA_RESTART so epoll_wait genuinely observes EINTR.
@@ -822,12 +822,12 @@ campaign_outcome run_campaign_linux_epoll_signal(const campaign_config& cfg)
     sctx.exec = &exec;
     sctx.last_tick_ns = ecfg.clock.now_ns(ecfg.clock.context);
 
-    auto burst_src_res = exec.register_source(
-        [](aeolus::source_id, aeolus::event_mask, void* raw) noexcept
-        {
-            static_cast<signal_ctx*>(raw)->burst_callbacks.fetch_add(1U, std::memory_order_relaxed);
-        },
-        &sctx);
+    auto on_burst = [](aeolus::source_id, aeolus::event_mask, void* raw) noexcept
+    {
+        auto* c = static_cast<signal_ctx*>(raw);
+        c->burst_callbacks.fetch_add(1U, std::memory_order_relaxed);
+    };
+    auto burst_src_res = exec.register_source(on_burst, &sctx);
     if (!burst_src_res.ok())
     {
         sigaction(SIGUSR1, &prev_sa, nullptr);
@@ -891,13 +891,13 @@ campaign_outcome run_campaign_linux_epoll_signal(const campaign_config& cfg)
             std::mt19937_64 rng(cfg.seed ^ 0x516E4A11ULL);
             auto work_exec = [](aeolus::work_id, void* raw) noexcept
             {
-                static_cast<signal_ctx*>(raw)->work_executed.fetch_add(1U,
-                                                                       std::memory_order_relaxed);
+                auto* c = static_cast<signal_ctx*>(raw);
+                c->work_executed.fetch_add(1U, std::memory_order_relaxed);
             };
             auto work_cancel = [](aeolus::work_id, void* raw) noexcept
             {
-                static_cast<signal_ctx*>(raw)->work_cancelled.fetch_add(1U,
-                                                                        std::memory_order_relaxed);
+                auto* c = static_cast<signal_ctx*>(raw);
+                c->work_cancelled.fetch_add(1U, std::memory_order_relaxed);
             };
 
             while (!stop_threads.load(std::memory_order_acquire))
