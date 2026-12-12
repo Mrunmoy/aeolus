@@ -53,11 +53,15 @@ jobs:
             echo "sha=${{ github.event.workflow_run.head_sha }}" >> "$GITHUB_OUTPUT"
             echo "ci_conclusion=${{ github.event.workflow_run.conclusion }}" >> "$GITHUB_OUTPUT"
             echo "ci_event=${{ github.event.workflow_run.event }}" >> "$GITHUB_OUTPUT"
+            echo "ci_run_id=${{ github.event.workflow_run.id }}" >> "$GITHUB_OUTPUT"
+            echo "ci_run_url=${{ github.event.workflow_run.html_url }}" >> "$GITHUB_OUTPUT"
           else
             echo "mode=manual" >> "$GITHUB_OUTPUT"
             echo "sha=${{ inputs.release_sha }}" >> "$GITHUB_OUTPUT"
-            CI_STATE="$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=${{ inputs.release_sha }}" --jq '.workflow_runs[0].conclusion // "missing"')"
-            echo "ci_conclusion=${CI_STATE}" >> "$GITHUB_OUTPUT"
+            CI_JSON="$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=${{ inputs.release_sha }}" --jq '.workflow_runs[0] // {}')"
+            echo "ci_conclusion=$(jq -r '.conclusion // "missing"' <<< "${CI_JSON}")" >> "$GITHUB_OUTPUT"
+            echo "ci_run_id=$(jq -r '.id // "unknown"' <<< "${CI_JSON}")" >> "$GITHUB_OUTPUT"
+            echo "ci_run_url=$(jq -r '.html_url // ""' <<< "${CI_JSON}")" >> "$GITHUB_OUTPUT"
             echo "ci_event=push" >> "$GITHUB_OUTPUT"
           fi
 
@@ -107,7 +111,12 @@ jobs:
       - name: Install build tools
         run: sudo apt-get update && sudo apt-get install -y ninja-build cmake gcc g++ gcc-arm-none-eabi libnewlib-arm-none-eabi
 
-      - name: Build release packages
+      - name: Build release packages with provenance
+        env:
+          AEOLUS_CI_RUN_ID: ${{ steps.target.outputs.ci_run_id }}
+          AEOLUS_CI_RUN_URL: ${{ steps.target.outputs.ci_run_url }}
+          AEOLUS_CI_HEAD_SHA: ${{ steps.target.outputs.sha }}
+          AEOLUS_CI_CONCLUSION: ${{ steps.target.outputs.ci_conclusion }}
         run: ./tools/release.sh package "${{ steps.gate.outputs.version }}"
 
       - name: Publish GitHub Release
@@ -118,4 +127,4 @@ jobs:
             --target "${{ steps.target.outputs.sha }}" \
             --title "Aeolus ${{ steps.gate.outputs.version }}" \
             --generate-notes \
-            dist/*.tar.gz dist/SHA256SUMS.txt
+            dist/*.tar.gz dist/PROVENANCE.json dist/SHA256SUMS.txt

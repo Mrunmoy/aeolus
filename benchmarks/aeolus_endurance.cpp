@@ -16,8 +16,9 @@
 
 #include <fcntl.h>
 #include <pthread.h>
-#include <signal.h>
 #include <unistd.h>
+
+#include <signal.h>
 #endif
 
 #include <atomic>
@@ -912,7 +913,8 @@ campaign_outcome run_campaign_linux_epoll_signal(const campaign_config& cfg)
                 const std::uint32_t notif_burst = 1U + static_cast<std::uint32_t>(rng() % 16U);
                 for (std::uint32_t i = 0U; i < notif_burst; ++i)
                 {
-                    [[maybe_unused]] const auto nst = exec.notify(burst_src, aeolus::events::k_ready);
+                    [[maybe_unused]] const auto nst =
+                        exec.notify(burst_src, aeolus::events::k_ready);
                 }
 
                 // Deferred work burst with occasional cancellations.
@@ -981,9 +983,8 @@ campaign_outcome run_campaign_linux_epoll_signal(const campaign_config& cfg)
     [[maybe_unused]] const auto ust = exec.unregister_source(burst_src);
 
     out.stats = exec.stats();
-    const std::uint64_t total_terminal =
-        sctx.work_executed.load(std::memory_order_acquire) +
-        sctx.work_cancelled.load(std::memory_order_acquire);
+    const std::uint64_t total_terminal = sctx.work_executed.load(std::memory_order_acquire) +
+                                         sctx.work_cancelled.load(std::memory_order_acquire);
     if (!check_invariants(out.stats) || (out.stats.current_pending_work != 0U) ||
         (total_terminal != producer_accepted.load(std::memory_order_acquire)) ||
         (sctx.deadline_overruns.load(std::memory_order_acquire) != 0U) ||

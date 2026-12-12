@@ -5,9 +5,10 @@
 <p align="center">
   <a href="https://github.com/Mrunmoy/aeolus/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-GitHub%20Actions-blue" alt="CI"></a>
   <img src="https://img.shields.io/badge/C%2B%2B-20-blue" alt="C++20">
-  <img src="https://img.shields.io/badge/version-0.1.0-informational" alt="Version 0.1.0">
+  <img src="https://img.shields.io/badge/version-0.1.1-informational" alt="Version 0.1.1">
   <img src="https://img.shields.io/badge/core%20heap%20alloc-0%20bytes-brightgreen" alt="Zero Heap Allocation">
   <img src="https://img.shields.io/badge/sanitizers-ASan%20%7C%20UBSan%20%7C%20TSan-brightgreen" alt="Sanitizers">
+  <img src="https://img.shields.io/badge/STM32F407-physical%20silicon%20PASS-brightgreen" alt="STM32F407 Physical Silicon">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT">
 </p>
 
@@ -83,7 +84,7 @@ if (exec.init(cfg, storage) == aeolus::status::ok)
 }
 ```
 
-## CMake Package Consumption
+## CMake Package Consumption & Provenance
 
 ```cmake
 find_package(aeolus 0.1 REQUIRED CONFIG)
@@ -92,6 +93,11 @@ target_link_libraries(my_app PRIVATE aeolus::core aeolus::c_api)
 
 Optional targets: `aeolus::baremetal`, `aeolus::hosted`, `aeolus::linux`, `aeolus::macos`,
 `aeolus::windows`, `aeolus::elysium`, `aeolus::freertos`, `aeolus::threadx`.
+
+Release archives include a machine-readable `PROVENANCE.json` manifest (and top-level
+`PROVENANCE.json` + `SHA256SUMS.txt` on GitHub Releases) recording the exact source commit,
+embedded runtime hash, build configuration, toolchain identity, CI run link, qualification summary,
+and per-file SHA-256 checksums.
 
 ## ARM Bare-Metal Footprint (`MinSizeRel`, `arm-none-eabi-g++ 12.3.1`)
 
@@ -106,18 +112,20 @@ Optional targets: `aeolus::baremetal`, `aeolus::hosted`, `aeolus::linux`, `aeolu
 
 | Target / Adapter | Implementation | Qualification Evidence |
 | --- | --- | --- |
-| Core (`aeolus::core`) & C API (`aeolus::c_api`) | Freestanding C++20 / C11 | GCC 11, Clang 17, ASan+UBSan, TSan, symbol audit, zero-alloc runtime test |
-| Linux (`aeolus::linux`) | `epoll` + `eventfd` + userspace timer heap | Native x86_64 & AArch64 (`qemu-aarch64`) runtime tests |
-| ARM Bare-Metal (`aeolus::baremetal`) | Cortex-M0+/M3/M4/M7 PRIMASK+WFI, Cortex-A9 CPSR+WFI | Cross-compiled + `qemu-system-arm` (`mps2-an385`) SysTick/PendSV ISR execution |
-| FreeRTOS (`aeolus::freertos`) | Native task notifications + critical sections | Real FreeRTOS-Kernel POSIX simulation port runtime test |
-| Eclipse ThreadX (`aeolus::threadx`) | `TX_EVENT_FLAGS_GROUP` + `tx_interrupt_control` | Real ThreadX Linux simulation port runtime test |
-| Zephyr (`aeolus::zephyr` + module) | `k_sem` + `irq_lock` + out-of-tree module | Real Zephyr OS v4.2.99 `native_sim/native/64` runtime test |
+| Core (`aeolus::core`) & C API (`aeolus::c_api`) | Freestanding C++20 / C11 | GCC, Clang, ASan+UBSan, TSan, symbol audit, zero-alloc runtime test |
+| STM32F407 Bare-Metal (`aeolus::baremetal`) | Cortex-M4F PRIMASK + WFE/SEV | **Physical silicon (FK407 @ 168 MHz)**: 10/10 PASS, DWT CYCCNT, real `DMA2_Stream0` + nested IRQs, **8h (28,800 s) continuous endurance PASS** |
+| Other ARM Bare-Metal (`M0+/M7/A9`) | PRIMASK/CPSR + WFI/WFE | Cross-compiled + symbol audited + `qemu-system-arm` (`mps2-an385`) execution |
+| FreeRTOS (`aeolus::freertos`) | Native task notifications + critical sections | **Physical silicon (FK407 `ARM_CM4F`, static-only)**: 7/7 PASS (finite suite + DWT vs native + real DMA2) + POSIX sim |
+| Eclipse ThreadX (`aeolus::threadx`) | `TX_EVENT_FLAGS_GROUP` + `tx_interrupt_control` | **Physical silicon (FK407 `cortex_m4/gnu`, static-only)**: 7/7 PASS (finite suite + DWT vs native + real DMA2) + Linux sim |
+| Zephyr (`aeolus::zephyr` + module) | `k_sem` + `irq_lock` + out-of-tree module | **Physical silicon (FK407, Zephyr v4.2.99, zero heap)**: 6/6 PASS (finite suite + DWT vs native) + `native_sim` |
+| Linux (`aeolus::linux`) | `epoll` + `eventfd` + absolute deadline handling | Native x86_64 & AArch64 (`qemu-aarch64`), 4×8h + targeted 8h signal/deadline/wakeup endurance |
+| macOS (`aeolus::macos`) | `kqueue` + `EVFILT_USER` | Native GitHub Actions `macos-15` CI build & runtime tests |
+| Windows (`aeolus::windows`) | Win32 IOCP (`GetQueuedCompletionStatusEx`) | Native GitHub Actions `windows-2022` CI build & runtime tests |
 | Elysium (`aeolus::elysium`) | Zero-dependency boundary contract | Native bypass & incremental kernel-step unit tests |
-| macOS (`aeolus::macos`) | `kqueue` + `EVFILT_USER` | Implemented; validated on GitHub-hosted `macos-14` CI runner (not executed on Linux host) |
-| Windows (`aeolus::windows`) | Win32 IOCP (`GetQueuedCompletionStatusEx`) | Implemented; validated on GitHub-hosted `windows-2022` CI runner (not executed on Linux host) |
 
 ## Documentation
 
+- [Physical Silicon Qualification Report (FK407 STM32F407)](docs/QUALIFICATION_FK407.md)
 - [Architecture Guide](docs/architecture.md)
 - [Elysium OS Integration Boundary](docs/elysium-integration.md)
 - [Repository Configuration & Release Safeguards](docs/repository-configuration.md)

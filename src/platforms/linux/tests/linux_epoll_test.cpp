@@ -7,7 +7,6 @@
 #include <fcntl.h>
 #include <gtest/gtest.h>
 #include <pthread.h>
-#include <signal.h>
 #include <unistd.h>
 
 #include <atomic>
@@ -16,6 +15,7 @@
 #include <csignal>
 #include <cstdint>
 #include <ctime>
+#include <signal.h>
 #include <thread>
 
 namespace
@@ -419,10 +419,8 @@ TEST(LinuxEpoll, EventfdSaturationCoalescesWithoutError)
     ASSERT_EQ(write(evfd, &max_val, sizeof(max_val)), static_cast<ssize_t>(sizeof(max_val)));
 
     int hits = 0;
-    auto src = exec.register_source(
-        [](aeolus::source_id, aeolus::event_mask, void* ctx) noexcept
-        { ++(*static_cast<int*>(ctx)); },
-        &hits);
+    auto src = exec.register_source([](aeolus::source_id, aeolus::event_mask, void* ctx) noexcept
+                                    { ++(*static_cast<int*>(ctx)); }, &hits);
     ASSERT_TRUE(src.ok());
 
     // Trigger wake_bridge directly while saturated and via notify().
